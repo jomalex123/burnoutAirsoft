@@ -6,7 +6,9 @@
 desactivado por defecto también para misiones existentes. Aplicar una sola vez con
 copia previa después de instalar `2026_11_18_hq_mission_maps.sql` y antes de desplegar
 el código de HQ. Aplicada en XAMPP local con copia verificada y conservación de las
-10 filas originales. Pendiente en PRE y PRO.
+10 filas originales. Aplicada también en PRE el 30/11/2026 con copia SQL gzip
+verificada de las 20 tablas y comparación de sus datos originales. PRO sigue pendiente.
+Para inspeccionar esta migración en PRE, usar `scripts/migrate_hq_pre.php --map-reveal`.
 
 ### Mapas de misiones (18/11/2026)
 

@@ -48,7 +48,7 @@ Migración: `database/migrations/2026_11_18_hq_mission_maps.sql`, aplicada en lo
 el 18/11/2026 con copia previa. Aplicada también en PRE el 18/11/2026, con copia
 SQL gzip y verificación de integridad de las 19 tablas previas. PRO sigue pendiente.
 El desbloqueo requiere `2026_11_30_hq_mission_map_reveal.sql`, aplicada en XAMPP
-local con copia previa y verificación de las filas existentes.
+local y en PRE con copia previa y verificación de los datos existentes. PRO sigue pendiente.
 Comprobaciones: `node scripts/check_hq_mission_maps.js` y `scripts/check_hq.php`.
 
 Referencia funcional y técnica de `admin_hq.php`, `hq_equipo.php` y `hq_api.php`.
