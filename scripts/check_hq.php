@@ -369,7 +369,7 @@ try {
     [$status, $state] = hq_request($alpha, 'state', ['operation_id' => $id, 'channel' => 'bravo'], false, true);
     hq_check($status === 200 && $state['channel'] === 'alpha' && count($state['missions']) === 1 && $state['missions'][0]['team'] === 'alpha', 'Alpha no ve Bravo ni borradores aunque manipule el canal');
     $missionId = $state['missions'][0]['id'];
-    hq_check(!array_key_exists('catalog_id', $state['missions'][0]) && !array_key_exists('is_imported', $state['missions'][0]), 'El enlace no recibe metadatos internos del catalogo');
+    hq_check(!array_intersect(['catalog_id', 'is_imported', 'category'], array_keys($state['missions'][0])), 'El enlace no recibe metadatos internos del catalogo');
     [$status] = hq_request($alpha, 'state', ['operation_id' => $id + 100000, 'channel' => 'alpha'], false, true);
     hq_check($status === 401, 'El enlace no accede a otras partidas');
     [$status] = hq_request($alpha, 'mission', ['operation_id' => $id], true, true);
@@ -393,6 +393,29 @@ try {
     hq_check($status === 200 && count($catalogState['missions']) >= 45, 'Catálogo inicial con las 45 misiones y sus variantes');
     [$status] = hq_request($alpha, 'catalog', ['operation_id' => $id], false, true);
     hq_check($status === 403, 'El enlace no puede consultar el catálogo de HQ');
+    $rojMission = [
+        'catalog_id' => '',
+        'title' => 'ASALTO A ROJ — ATAQUE',
+        'category' => 'Ataque a posiciones',
+        'briefing' => <<<'BRIEFING'
+El fuerte ROJ ha sido ocupado por fuerzas hostiles, han tomado el control y nos estan bloqueando la entrada de vechiculos a la zona.
+
+Vuestra misión es recuperar la fortificación a cualquier precio. Las fuerzas atacantes deberán superar la resistencia enemiga, conquistar el fuerte y asegurarlo levantando la bandera del equipo.
+BRIEFING,
+    ];
+    $findMission = $pdo->prepare('SELECT id FROM hq_mission_catalog WHERE content_hash = ?');
+    $findMission->execute([hash('sha256', $rojMission['title'] . "\n" . $rojMission['briefing'])]);
+    if ($findMission->fetchColumn() !== false) {
+        $rojMission['title'] .= ' TEST ' . bin2hex(random_bytes(5));
+    }
+    [$status] = hq_request($admin, 'catalog_save', array_replace($rojMission, ['catalog_id' => ['']]), true);
+    hq_check($status === 422, 'Guardar misión rechaza un identificador con formato de array');
+    [$status, $createdRojMission] = hq_request($admin, 'catalog_save', $rojMission, true);
+    $rojMissionId = (int) ($createdRojMission['catalog_id'] ?? 0);
+    hq_check($status === 200 && $rojMissionId > 0, 'Nueva misión guarda el caso ASALTO A ROJ con catalog_id vacío');
+    $readMission = $pdo->prepare('SELECT title, category, briefing FROM hq_mission_catalog WHERE id = ?');
+    $readMission->execute([$rojMissionId]);
+    hq_check($readMission->fetch() === array_intersect_key($rojMission, array_flip(['title', 'category', 'briefing'])), 'Nueva misión conserva el título, la categoría y el guion multilínea');
     $testTitle = 'HQ CATALOGO TEST ' . bin2hex(random_bytes(5));
     [$status, $createdCatalog] = hq_request($admin, 'catalog_save', ['title' => $testTitle, 'briefing' => 'Guion de catálogo de prueba'], true);
     $catalogId = (int) $createdCatalog['catalog_id'];
@@ -433,10 +456,11 @@ try {
     hq_check($status === 422, 'Rechaza categorias que no figuran en la tabla');
     [$status] = hq_request($admin, 'catalog_save', ['catalog_id' => $catalogId, 'title' => $testTitle, 'briefing' => ' ', 'csrf_token' => 'incorrecto'], true);
     hq_check($status === 403, 'CSRF protege la gestión del catálogo');
-    [$status] = hq_request($admin, 'mission', ['operation_id' => $id, 'team' => 'alpha', 'status' => 'draft', 'catalog_id' => $catalogId, 'title' => 'Manipulado', 'briefing' => 'Manipulado'], true);
+    [$status, $importResult] = hq_request($admin, 'mission', ['operation_id' => $id, 'team' => 'alpha', 'catalog_id' => $catalogId, 'title' => 'Manipulado', 'briefing' => 'Manipulado'], true);
     hq_check($status === 200, 'Importación de una misión desde el catálogo');
     [$status, $adminState] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
     $importedMission = array_values(array_filter($adminState['missions'], static fn ($mission) => $mission['title'] === $testTitle))[0];
+    hq_check($importResult['mission_id'] === (int) $importedMission['id'] && $importedMission['category'] === $catalogState['categories'][0] && $importedMission['team'] === 'alpha' && $importedMission['status'] === 'draft', 'La importación directa devuelve la misión pendiente y su categoría se muestra en el guion');
     $previousActive = array_values(array_filter($adminState['missions'], static fn ($mission) => $mission['team'] === 'alpha' && $mission['status'] === 'active'));
     foreach ($previousActive as $activeMission) hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $activeMission['id'], 'status' => 'reset'], true);
     hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $importedMission['id'], 'status' => 'active'], true);
@@ -506,14 +530,26 @@ try {
         $resetMission = $query->fetch();
         hq_check($status === 200 && $resetMission['status'] === 'draft' && $resetMission['acknowledged_at'] === null, 'Reiniciar desde ' . $resetFrom . ' vuelve a pendiente sin recepcion');
     }
+    $scriptMission = ['operation_id' => $id, 'team' => 'bravo', 'catalog_id' => '', 'title' => $testTitle . ' BRAVO', 'briefing' => 'Guion de Bravo', 'category' => 'Ataque a posiciones'];
+    [$status] = hq_request($admin, 'mission', array_replace($scriptMission, ['category' => ['inválida']]), true);
+    hq_check($status === 422, 'El guion rechaza categorías con formato inválido');
+    [$status, $scriptCatalog] = hq_request($admin, 'mission', $scriptMission, true);
+    hq_check($status === 200 && !empty($scriptCatalog['catalog_id']), 'El guion añade una misión manual de Bravo con categoría');
+    $query = $pdo->prepare('SELECT c.category, m.team, m.status FROM hq_mission_catalog c JOIN hq_missions m ON m.catalog_id = c.id WHERE c.id = ? AND m.operation_id = ?');
+    $query->execute([$scriptCatalog['catalog_id'], $id]);
+    hq_check($query->fetch() === ['category' => 'Ataque a posiciones', 'team' => 'bravo', 'status' => 'draft'], 'El alta conserva la categoría y queda pendiente en el equipo elegido');
+    [$status] = hq_request($admin, 'mission', array_replace($scriptMission, ['team' => 'alpha', 'title' => $testTitle . ' ALPHA']), true);
+    hq_check($status === 200, 'También se pueden añadir misiones a Alpha');
     [$status, $ordered] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
-    $visible = array_values(array_filter($ordered['missions'], static fn ($mission) => $mission['status'] !== 'deleted'));
+    $visible = array_values(array_filter($ordered['missions'], static fn ($mission) => $mission['status'] !== 'deleted' && $mission['team'] === 'alpha'));
+    $bravoPositions = array_keys(array_column($ordered['missions'], 'team'), 'bravo', true);
     $moveId = (int) $visible[count($visible) - 1]['id'];
     $beforeId = (int) $visible[count($visible) - 2]['id'];
-    [$status] = hq_request($admin, 'mission_move', ['operation_id' => $id, 'mission_id' => $moveId, 'direction' => 'up'], true);
+    [$status] = hq_request($admin, 'mission_move', ['operation_id' => $id, 'mission_id' => $moveId, 'team' => 'alpha', 'direction' => 'up'], true);
     [$unused, $ordered] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
     $ids = array_map('intval', array_column($ordered['missions'], 'id'));
     hq_check($status === 200 && array_search($moveId, $ids, true) < array_search($beforeId, $ids, true), 'Subir persiste el orden del guion');
+    hq_check(array_keys(array_column($ordered['missions'], 'team'), 'bravo', true) === $bravoPositions, 'Ordenar Alpha respeta las posiciones de Bravo');
     [$status] = hq_request($admin, 'mission_move', ['operation_id' => $id, 'mission_id' => $moveId, 'direction' => 'down'], true);
     [$unused, $ordered] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
     $ids = array_map('intval', array_column($ordered['missions'], 'id'));
@@ -524,7 +560,9 @@ try {
     hq_check($status === 403, 'CSRF protege el orden del guion');
     [$status] = hq_request($admin, 'mission_move', ['operation_id' => $id, 'mission_id' => $moveId + 100000, 'direction' => 'up'], true);
     hq_check($status === 404, 'No se ordenan misiones ajenas al guion');
-    [$status] = hq_request($admin, 'mission_remove', ['operation_id' => $id, 'mission_id' => $moveId], true);
+    [$status] = hq_request($admin, 'mission_remove', ['operation_id' => $id, 'mission_id' => $moveId, 'team' => 'bravo'], true);
+    hq_check($status === 404, 'La papelera rechaza una misión fuera del equipo elegido');
+    [$status] = hq_request($admin, 'mission_remove', ['operation_id' => $id, 'mission_id' => $moveId, 'team' => 'alpha'], true);
     $query = $pdo->prepare('SELECT status FROM hq_missions WHERE id = ?'); $query->execute([$moveId]);
     hq_check($status === 200 && $query->fetchColumn() === 'deleted', 'La papelera retira una mision pendiente conservando historial');
     hq_request($admin, 'access', ['operation_id' => $id, 'team' => 'alpha'], true);

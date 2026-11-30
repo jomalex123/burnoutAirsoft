@@ -100,20 +100,29 @@ try {
             $pdo->beginTransaction();
             $operation = burnout_hq_operation($id, true);
             if ($operation['status'] !== 'active') throw new BurnoutUserException('La partida está cerrada.');
-            $query = $pdo->prepare("SELECT id FROM hq_missions WHERE operation_id = ? AND status <> 'deleted' ORDER BY sort_order ASC, id DESC FOR UPDATE");
+            $query = $pdo->prepare("SELECT id, team FROM hq_missions WHERE operation_id = ? AND status <> 'deleted' ORDER BY sort_order ASC, id DESC FOR UPDATE");
             $query->execute([$id]);
-            $ids = array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
+            $missions = $query->fetchAll();
+            $ids = array_map('intval', array_column($missions, 'id'));
             $index = array_search($missionId, $ids, true);
-            if ($index === false) { http_response_code(404); throw new BurnoutUserException('La mision ya no esta disponible.'); }
+            $selectedTeam = array_key_exists('team', $input) ? burnout_hq_choice($input, 'team', ['alpha', 'bravo']) : null;
+            if ($index === false || ($selectedTeam !== null && $missions[$index]['team'] !== $selectedTeam)) {
+                http_response_code(404);
+                throw new BurnoutUserException('La misión ya no está disponible para este equipo.');
+            }
             if ($action === 'mission_remove') {
                 $query = $pdo->prepare("UPDATE hq_missions SET status = 'deleted' WHERE id = ? AND operation_id = ?");
                 $query->execute([$missionId, $id]);
             } else {
                 $direction = burnout_hq_choice($input, 'direction', ['up', 'down']);
-                $target = $index + ($direction === 'up' ? -1 : 1);
-                if (isset($ids[$target])) [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
-                $query = $pdo->prepare('UPDATE hq_missions SET sort_order = ? WHERE id = ? AND operation_id = ?');
-                foreach ($ids as $position => $mission) $query->execute([$position, $mission, $id]);
+                $teamPositions = array_keys(array_column($missions, 'team'), $missions[$index]['team'], true);
+                $teamIndex = array_search($index, $teamPositions, true);
+                $target = $teamPositions[$teamIndex + ($direction === 'up' ? -1 : 1)] ?? null;
+                if ($target !== null) {
+                    [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
+                    $query = $pdo->prepare('UPDATE hq_missions SET sort_order = ? WHERE id = ? AND operation_id = ?');
+                    foreach ($ids as $position => $mission) $query->execute([$position, $mission, $id]);
+                }
             }
             $pdo->commit();
         } elseif ($action === 'map' || $action === 'map_save') {
@@ -153,23 +162,11 @@ try {
             $result['missions'] = burnout_hq_catalog();
             $result['categories'] = burnout_hq_categories();
         } elseif ($action === 'catalog_save') {
-            $catalogId = burnout_hq_id($input, 'catalog_id', true);
+            $catalogId = ($input['catalog_id'] ?? null) === '' ? 0 : burnout_hq_id($input, 'catalog_id', true);
             $mapBinary = array_key_exists('annotations', $input) ? burnout_hq_mission_map_png($input['annotations']) : null;
             $title = burnout_hq_text($input, 'title', 180);
             $briefing = burnout_hq_text($input, 'briefing', 8000);
-            $classification = [];
-            foreach (['category'] as $field) {
-                $value = $input[$field] ?? '';
-                if (!is_string($value)) throw new BurnoutUserException('Revisa la categoria de la mision.');
-                $classification[$field] = trim($value) === '' ? '' : burnout_hq_text($input, $field, 80);
-            }
-            if ($classification['category'] !== '') {
-                $categoryQuery = $pdo->prepare('SELECT name FROM hq_mission_categories WHERE name = ?');
-                $categoryQuery->execute([$classification['category']]);
-                $categoryName = $categoryQuery->fetchColumn();
-                if ($categoryName === false) throw new BurnoutUserException('Selecciona una categoria del listado.');
-                $classification['category'] = $categoryName;
-            }
+            $category = burnout_hq_catalog_category($input);
             $pdo->beginTransaction();
             if ($catalogId) {
                 $query = $pdo->prepare('SELECT id FROM hq_mission_catalog WHERE id = ? AND is_available = 1 FOR UPDATE');
@@ -187,7 +184,7 @@ try {
                 $catalogId = burnout_hq_catalog_store($title, $briefing);
             }
             $query = $pdo->prepare('UPDATE hq_mission_catalog SET category = ? WHERE id = ?');
-            $query->execute([$classification['category'], $catalogId]);
+            $query->execute([$category, $catalogId]);
             if ($mapBinary !== null) burnout_hq_mission_map_store($catalogId, $mapBinary);
             $pdo->commit();
             $result['catalog_id'] = $catalogId;
@@ -252,7 +249,7 @@ try {
                             throw new BurnoutUserException('La misión ya no está disponible.');
                         }
                     }
-                    $catalogId = burnout_hq_id($input, 'catalog_id', true);
+                    $catalogId = ($input['catalog_id'] ?? null) === '' ? 0 : burnout_hq_id($input, 'catalog_id', true);
                     $imported = $catalogId > 0;
                     if ($imported) {
                         $item = burnout_hq_catalog_item($catalogId);
@@ -264,7 +261,8 @@ try {
                         }
                         $title = burnout_hq_text($input, 'title', 180);
                         $briefing = burnout_hq_text($input, 'briefing', 8000);
-                        $catalogId = burnout_hq_catalog_store($title, $briefing);
+                        $category = $action === 'mission' ? burnout_hq_catalog_category($input) : '';
+                        $catalogId = burnout_hq_catalog_store($title, $briefing, $category);
                     }
                     if ($action === 'mission') {
                         $channel = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
@@ -274,6 +272,7 @@ try {
                         $position = (int) $query->fetchColumn();
                         $query = $pdo->prepare('INSERT INTO hq_missions (operation_id, team, title, briefing, status, catalog_id, is_imported, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
                         $query->execute([$id, $channel, $title, $briefing, $status, $catalogId, (int) $imported, $position]);
+                        $result['mission_id'] = (int) $pdo->lastInsertId();
                     } else {
                         $query = $pdo->prepare('UPDATE hq_missions SET title = ?, briefing = ?, catalog_id = ?, is_imported = ?, acknowledged_at = NULL WHERE id = ? AND operation_id = ?');
                         $query->execute([$title, $briefing, $catalogId, (int) $imported, $missionId, $id]);

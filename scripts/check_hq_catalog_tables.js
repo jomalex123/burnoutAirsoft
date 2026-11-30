@@ -72,17 +72,39 @@ assert.equal(imported.element.parts.body.children.length, 5);
 assert.equal(state.element.parts.count.textContent, '36 de 36 misiones');
 const scriptList = element();
 scriptList.contains = () => false;
-context.root = { querySelector: () => scriptList };
+const scriptFields = Object.fromEntries(['list', 'title', 'category', 'briefing'].map(name => ['[data-hq-script-' + name + ']', name === 'list' ? scriptList : element()]));
+context.root = {
+    querySelector: selector => scriptFields[selector],
+    querySelectorAll: () => scriptList.children.map(row => row.children[0]).filter(Boolean)
+};
 context.operationId = 1;
 context.operation = { status: 'active' };
 context.scriptSignature = '';
-vm.runInContext(source.slice(source.indexOf('        function renderScript('), source.indexOf('        function renderMissions(')), context);
-context.renderScript(catalog.slice(0, 2));
+const scriptTeam = { value: 'alpha' };
+context.scriptTeam = scriptTeam;
+context.selectedScriptMission = 0;
+context.scriptMissions = [
+    { ...catalog[0], team: 'alpha', status: 'draft' },
+    { ...catalog[1], team: 'bravo', status: 'draft' },
+    { ...catalog[2], team: 'bravo', status: 'deleted' }
+];
+vm.runInContext(source.slice(source.indexOf('        function selectScriptMission('), source.indexOf('        function renderMissions(')), context);
+context.renderScript();
 const firstScriptRow = scriptList.children[0];
-context.renderScript(catalog.slice(0, 2));
+assert.deepEqual(scriptList.children.map(row => row.children[0].textContent), [catalog[0].title]);
+context.selectScriptMission(context.scriptMissions[0]);
+assert.equal(scriptFields['[data-hq-script-title]'].value, catalog[0].title);
+assert.equal(scriptFields['[data-hq-script-category]'].value, catalog[0].category || 'Sin clasificar');
+assert.equal(scriptFields['[data-hq-script-briefing]'].value, catalog[0].briefing);
+assert.equal(firstScriptRow.children[0].attributes['aria-pressed'], 'true');
+context.renderScript();
 assert.equal(scriptList.children[0], firstScriptRow, 'El refresco sin cambios conserva las filas y el foco');
+scriptTeam.value = 'bravo';
+context.renderScript();
+assert.deepEqual(scriptList.children.map(row => row.children[0].textContent), [catalog[1].title]);
+assert.equal(scriptFields['[data-hq-script-title]'].value, '', 'Cambiar de equipo limpia la vista previa');
 context.operation.status = 'closed';
-context.renderScript(catalog.slice(0, 2));
+context.renderScript();
 assert.equal(scriptList.children[0].children[1].children.every(button => button.disabled), true);
 console.log('Catalogo HQ: filtros combinados, acentos, clasificacion vacia, orden, paginacion, seleccion y tablas independientes correctos.');
 

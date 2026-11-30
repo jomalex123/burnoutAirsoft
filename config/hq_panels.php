@@ -132,15 +132,16 @@ $hqTeamView = $hqTeamView ?? false;
     <section data-map-panel="ajustes" hidden>
       <div class="hq-card hq-create hq-settings-panel" data-hq-needs-operation hidden><h3>GESTIONAR GUION</h3>
         <div class="hq-script-layout">
-        <form data-hq-form="mission" class="hq-form">
-          <input type="hidden" name="catalog_id" value="">
-          <label>Equipo<select name="team"><option value="alpha">Alpha</option><option value="bravo">Bravo</option></select></label>
-          <p class="hq-source-note" data-hq-source-note>Importa una misión o escribe una nueva. Las misiones manuales se guardan también en el catálogo.</p>
-          <label>Nombre de la misión<input name="title" maxlength="180" required placeholder="Recuperar el paquete"></label>
-          <label>Guion y objetivos<textarea name="briefing" maxlength="8000" rows="5" required placeholder="Enlace, escucha con atención. Tu equipo debe…"></textarea></label>
-          <div class="hq-mission-actions"><button type="submit" name="status" value="draft">Añadir misión</button></div>
-        </form>
-        <div class="hq-script-list"><div class="hq-script-import"><button type="button" data-hq-import>Importar misión</button></div><h4>Misiones de la partida</h4><ul data-hq-script-list aria-label="Misiones de la partida"></ul></div>
+          <div class="hq-form hq-script-list">
+            <label>Equipo<select data-hq-script-team><option value="alpha">Alpha</option><option value="bravo">Bravo</option></select></label>
+            <div><h4>Misiones de la partida</h4><ul data-hq-script-list aria-label="Misiones del equipo seleccionado" aria-live="polite"></ul></div>
+          </div>
+          <div class="hq-form hq-script-fields">
+            <div class="hq-script-import"><button type="button" data-hq-import>Importar misión</button></div>
+            <label>Nombre de la misión<input data-hq-script-title readonly placeholder="Selecciona una misión"></label>
+            <label>Categoría de la misión<input data-hq-script-category readonly></label>
+            <label>Guion y objetivos<textarea data-hq-script-briefing rows="5" readonly></textarea></label>
+          </div>
         </div>
       </div>
       <p class="hq-empty" data-hq-settings-empty>Selecciona una partida para configurar sus accesos.</p>

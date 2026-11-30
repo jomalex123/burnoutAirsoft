@@ -101,9 +101,10 @@ sin canvas de dibujo, controles de edición ni sus ventanas.
 `burnoutMap`, con `load`, `flush`, `closePopups` y `destroy`. La inicialización es
 idempotente; al retirar la página se eliminan listeners y anotaciones temporales.
 Zoom, pantalla completa, capas y errores usan el mismo código en ambos modos.
-Los modos editor y lectura comparten la barra de controles y el diseño responsive.
-El zoom se mantiene flotante en la esquina inferior derecha del mapa, como en el
-editor original; pantalla completa permanece en la barra superior.
+El editor muestra una barra de herramientas que se puede plegar desde su extremo
+derecho. El visor de solo lectura utiliza únicamente los controles sobre el mapa.
+En ambos modos, el botón de pantalla completa está en la esquina superior derecha
+y el zoom en la inferior derecha, con margen respecto al plano.
 
 Para reutilizarlo, incluir el renderer con `require_once`, cargar `map.css` después
 de los estilos base y `map.js` antes del script de página, y llamar a
@@ -141,7 +142,7 @@ Pruebas de rellenos y selector: `node scripts/check_hq_map_fill.js`.
 
 El enlace de equipo usa el mismo componente en modo lectura debajo de Misiones, plegado por
 defecto. Muestra el mismo plano PNG, con desplazamiento nativo, zoom 100–300 % en
-pasos de 25 % y pantalla completa del mapa y su botonera. No contiene canvas de
+pasos de 25 % y pantalla completa del mapa. No contiene canvas de
 edición ni consulta/guarda anotaciones administrativas. Incluye una capa vacía
 `data-map-overlay` reservada para detalles de misión futuros, todavía sin datos.
 Lo inicializa `initBurnoutMapsPage`, compatible con carga directa y parcial.
@@ -168,11 +169,12 @@ devuelve a Pendiente y elimina la confirmación de recepción. Eliminar conserva
 Ajustes contiene tres paneles fijos, sin desplegables:
 
 1. **GESTIONAR GUION:** dos columnas iguales por encima de 640 px; en móvil se apilan.
-   A la izquierda se elige equipo y se introducen nombre y guion. Añadir misión está
-   a la derecha del formulario y siempre guarda como Pendiente. A la derecha están
-   Importar misión y la lista compacta de títulos asignados, con subir, bajar y papelera.
-   Las nuevas misiones van al final. El orden se guarda por operación y se respeta al
-   filtrar por equipo. La papelera retira del guion y conserva el estado Eliminada.
+   A la izquierda se elige el equipo y se muestran sus misiones, con subir, bajar y papelera.
+   Al elegir una misión de la lista, la derecha muestra su nombre, categoría del catálogo
+   y guion en campos de solo lectura. Confirmar Importar añade la misión directamente
+   como Pendiente al final del equipo seleccionado y abre su vista previa.
+   Subir y bajar cambian el orden dentro del equipo. La papelera retira del guion y
+   conserva el estado Eliminada. Las nuevas entradas se crean en Gestionar Misiones.
 2. **ENLACES DE EQUIPO:** genera códigos independientes de Alpha y Bravo. Solo se
    muestra cada código al generarlo; renovarlo revoca las sesiones anteriores del equipo.
 3. **GESTIONAR MISIONES:** catálogo global, independiente de la partida seleccionada.

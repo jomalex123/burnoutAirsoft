@@ -138,6 +138,16 @@
             fillMenu.style.top = (anchor.bottom - panel.top + mapPanel.scrollTop + 6) + 'px';
             fillMenu.querySelector('[aria-selected="true"]').focus();
         }
+        var toolbar = root.querySelector('.admin-map-toolbar');
+        var toolsToggle = root.querySelector('[data-map-tools-toggle]');
+        if (toolsToggle) {
+            listen(toolsToggle, 'click', function () {
+                toolbar.hidden = !toolbar.hidden;
+                toolsToggle.setAttribute('aria-expanded', String(!toolbar.hidden));
+                toolsToggle.title = toolbar.hidden ? 'Mostrar herramientas' : 'Ocultar herramientas';
+                if (toolbar.hidden) closeFillMenu(false);
+            });
+        }
         function fillOutside(event) {
             if (fillMenu && !fillMenu.hidden && !fillMenu.contains(event.target) && !fillToggle.contains(event.target)) closeFillMenu(false);
         }
@@ -173,7 +183,7 @@
                 fillOptions[next].focus();
             });
             listen(document, 'pointerdown', fillOutside);
-            listen(root.querySelector('.admin-map-toolbar'), 'scroll', function () { closeFillMenu(false); });
+            listen(toolbar, 'scroll', function () { closeFillMenu(false); });
             root.hqFillCleanup = function () { document.removeEventListener('pointerdown', fillOutside); };
         }
         listen(root, 'fullscreenchange', function () { closeFillMenu(false); });

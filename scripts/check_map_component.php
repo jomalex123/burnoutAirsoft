@@ -25,7 +25,8 @@ map_component_check($xpath->query('//*[@data-burnout-map]')->length === 3, 'Vari
 map_component_check($xpath->query('//*[@data-map-mode="edit"]//canvas')->length === 2, 'Canvas solo en editores');
 map_component_check($xpath->query('//*[@id="test-reader"]//*[@data-map-action]')->length === 3 && $xpath->query('//*[@id="test-reader"]//*[@data-map-tool or @data-map-color or @data-map-size or @data-map-fill-menu or @role="dialog"]')->length === 0, 'Modo lectura sin herramientas ni popups de edición');
 map_component_check($xpath->query('//*[@data-burnout-map]//*[@data-map-overlay]')->length === 3, 'Capa independiente por instancia');
-map_component_check($xpath->query('//*[contains(@class,"admin-map-canvas-wrap")]/*[contains(@class,"admin-map-zoom")]')->length === 3 && $xpath->query('//*[contains(@class,"admin-map-toolbar")]//*[@data-map-action="zoom-in" or @data-map-action="zoom-out"]')->length === 0, 'Zoom flotante dentro del mapa, fuera de la barra superior');
+map_component_check($xpath->query('//*[@data-map-mode="edit"]//*[@data-map-tools-toggle and @aria-expanded="true"]')->length === 2 && $xpath->query('//*[@id="test-reader"]//*[contains(@class,"admin-map-toolbar") or @data-map-tools-toggle]')->length === 0, 'Panel plegable solo en editores');
+map_component_check($xpath->query('//*[@data-burnout-map]//*[contains(@class,"admin-map-view")]/*[@data-map-action="fullscreen"]')->length === 3 && $xpath->query('//*[@data-burnout-map]//*[contains(@class,"admin-map-view")]/*[contains(@class,"admin-map-zoom")]')->length === 3, 'Pantalla completa y zoom flotan sobre cada mapa');
 $ids = [];
 foreach ($xpath->query('//*[@id]') as $node) {
     $id = $node->getAttribute('id');

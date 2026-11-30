@@ -207,12 +207,14 @@ function PageTransition() {
                                 loadedPageUrl = url;
 
                                 anime({
-                                    targets: '.ms-container',
+                                    targets: nextMain,
                                     opacity: [0, 1],
                                     translateY: [12, 0],
                                     duration: 260,
                                     easing: 'easeInOutQuad',
                                     complete: function() {
+                                        // Fixed dialogs must use the viewport after the transition.
+                                        nextMain.style.removeProperty('transform');
                                         isNavigating = false;
                                     }
                                 });
