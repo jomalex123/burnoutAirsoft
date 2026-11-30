@@ -105,7 +105,10 @@ assert.deepEqual(scriptList.children.map(row => row.children[0].textContent), [c
 assert.equal(scriptFields['[data-hq-script-title]'].value, '', 'Cambiar de equipo limpia la vista previa');
 context.operation.status = 'closed';
 context.renderScript();
-assert.equal(scriptList.children[0].children[1].children.every(button => button.disabled), true);
+const scriptActions = scriptList.children[0].children[1].children;
+assert.deepEqual(scriptActions.map(button => button.dataset.hqScriptAction), ['up', 'down', 'map', 'remove']);
+assert.equal(scriptActions.filter(button => button.dataset.hqScriptAction !== 'map').every(button => button.disabled), true);
+assert.ok(!scriptActions[2].disabled, 'La vista previa se puede abrir en una partida cerrada');
 console.log('Catalogo HQ: filtros combinados, acentos, clasificacion vacia, orden, paginacion, seleccion y tablas independientes correctos.');
 
 // All dropdowns include categories with no missions, supplied by the database.

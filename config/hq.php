@@ -94,8 +94,10 @@ function burnout_hq_state(int $operationId, ?string $team, string $channel, int 
     $operation = burnout_hq_operation($operationId);
     $sql = 'SELECT m.id, m.team, m.title, m.briefing, m.status, m.acknowledged_at, m.updated_at';
     if ($team === null) {
-        $sql .= ", m.catalog_id, m.is_imported, COALESCE(c.category, '') AS category
-            FROM hq_missions m LEFT JOIN hq_mission_catalog c ON c.id = m.catalog_id";
+        $sql .= ", m.catalog_id, m.is_imported, COALESCE(c.category, '') AS category,
+            m.map_revealed, mm.catalog_id IS NOT NULL AS map_available
+            FROM hq_missions m LEFT JOIN hq_mission_catalog c ON c.id = m.catalog_id
+            LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id";
     } else {
         $sql .= ' FROM hq_missions m';
     }

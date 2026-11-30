@@ -30,21 +30,25 @@ los cambios del dibujo. En una misión nueva, el mapa queda como borrador hasta 
 La tabla de «Importar misión» incluye una columna «Mapa». Su icono abre el dibujo
 guardado en modo lectura, con zoom y pantalla completa. Una misión sin anotaciones
 muestra el plano vacío. El cierre devuelve a la tabla, conservando filtros y selección.
+En «Gestionar guion», el mismo icono aparece entre las flechas de orden y la
+papelera. Abre el mapa de la misión asignada en modo lectura.
 
 Los PNG se guardan en `hq_mission_maps`, asociados por `catalog_id`. Los endpoints
 `catalog_map` (GET) y `catalog_map_save` (POST con CSRF) requieren administrador.
 El tamaño del canvas es 1600 × 1131 y el límite del dato recibido es 4 MB.
 La consulta del catálogo no incluye las imágenes; se recuperan al abrir el popup.
-Estos mapas no cambian el mapa temporal de la partida. El enlace de equipo muestra
-en lectura el mapa guardado de su misión en curso. Al cambiar la misión o actualizar
-su dibujo, el sondeo detecta la nueva versión y descarga el PNG mediante `team_map`.
-Sin misión activa o sin dibujo, se muestra solo el plano. El servidor determina el
-equipo desde la sesión y no admite elegir otra misión o equipo mediante parámetros.
+Estos mapas no cambian el mapa temporal de la partida. El enlace empieza con el plano
+base. En «Misiones», el botón «Mapa» comparte el dibujo guardado de la misión en curso
+con el enlace de ese equipo. El sondeo descarga el PNG mediante `team_map` cuando
+se comparte o se actualiza. Finalizar, retirar o reiniciar la misión vuelve a ocultar
+el dibujo. El servidor determina el equipo desde la sesión.
 El catálogo y los mapas de otras misiones siguen reservados a administración.
 
 Migración: `database/migrations/2026_11_18_hq_mission_maps.sql`, aplicada en local
 el 18/11/2026 con copia previa. Aplicada también en PRE el 18/11/2026, con copia
 SQL gzip y verificación de integridad de las 19 tablas previas. PRO sigue pendiente.
+El desbloqueo requiere `2026_11_30_hq_mission_map_reveal.sql`, aplicada en XAMPP
+local con copia previa y verificación de las filas existentes.
 Comprobaciones: `node scripts/check_hq_mission_maps.js` y `scripts/check_hq.php`.
 
 Referencia funcional y técnica de `admin_hq.php`, `hq_equipo.php` y `hq_api.php`.
@@ -101,8 +105,8 @@ sin canvas de dibujo, controles de edición ni sus ventanas.
 `burnoutMap`, con `load`, `flush`, `closePopups` y `destroy`. La inicialización es
 idempotente; al retirar la página se eliminan listeners y anotaciones temporales.
 Zoom, pantalla completa, capas y errores usan el mismo código en ambos modos.
-El editor muestra una barra de herramientas que se puede plegar desde su extremo
-derecho. El visor de solo lectura utiliza únicamente los controles sobre el mapa.
+La barra de herramientas está visible en el editor. El visor de solo lectura,
+incluidas las vistas previas de importación y del enlace, solo muestra los controles sobre el mapa.
 En ambos modos, el botón de pantalla completa está en la esquina superior derecha
 y el zoom en la inferior derecha, con margen respecto al plano.
 

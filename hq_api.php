@@ -17,8 +17,8 @@ try {
         throw new BurnoutUserException('Método no permitido.');
     }
     $input = $method === 'POST' ? $_POST : $_GET;
-    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'mission', 'mission_update', 'mission_status', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'player_role']);
-    if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'map', 'players'], true)) {
+    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'player_role']);
+    if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players'], true)) {
         http_response_code(405);
         throw new BurnoutUserException('Método no permitido.');
     }
@@ -111,7 +111,7 @@ try {
                 throw new BurnoutUserException('La misión ya no está disponible para este equipo.');
             }
             if ($action === 'mission_remove') {
-                $query = $pdo->prepare("UPDATE hq_missions SET status = 'deleted' WHERE id = ? AND operation_id = ?");
+                $query = $pdo->prepare("UPDATE hq_missions SET status = 'deleted', map_revealed = 0 WHERE id = ? AND operation_id = ?");
                 $query->execute([$missionId, $id]);
             } else {
                 $direction = burnout_hq_choice($input, 'direction', ['up', 'down']);
@@ -141,6 +141,17 @@ try {
                 $image = $query->fetchColumn();
                 $result['annotations'] = $image === false ? null : 'data:image/png;base64,' . base64_encode($image);
             }
+        } elseif ($action === 'mission_map_preview') {
+            burnout_hq_operation($id);
+            $missionId = burnout_hq_id($input, 'mission_id');
+            $query = $pdo->prepare("SELECT mm.annotations FROM hq_missions m LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id WHERE m.id = ? AND m.operation_id = ? AND m.status <> 'deleted'");
+            $query->execute([$missionId, $id]);
+            $row = $query->fetch();
+            if (!$row) {
+                http_response_code(404);
+                throw new BurnoutUserException('La misión ya no está disponible.');
+            }
+            $result['annotations'] = $row['annotations'] === null ? null : 'data:image/png;base64,' . base64_encode($row['annotations']);
         } elseif ($action === 'catalog_map' || $action === 'catalog_map_save') {
             $catalogId = burnout_hq_id($input, 'catalog_id');
             if ($action === 'catalog_map_save') {
@@ -237,6 +248,20 @@ try {
                     $body = burnout_hq_text($input, 'body', 1500);
                     $query = $pdo->prepare('INSERT INTO hq_messages (operation_id, team, sender, body) VALUES (?, ?, ?, ?)');
                     $query->execute([$id, $channel, $team ?? 'hq', $body]);
+                } elseif ($action === 'mission_map_reveal') {
+                    $missionId = burnout_hq_id($input, 'mission_id');
+                    $query = $pdo->prepare("SELECT m.status, mm.catalog_id AS map_id FROM hq_missions m LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id WHERE m.id = ? AND m.operation_id = ? FOR UPDATE");
+                    $query->execute([$missionId, $id]);
+                    $mission = $query->fetch();
+                    if (!$mission) {
+                        http_response_code(404);
+                        throw new BurnoutUserException('La misión ya no está disponible.');
+                    }
+                    if ($mission['status'] !== 'active' || $mission['map_id'] === null) {
+                        throw new BurnoutUserException('Solo puedes compartir el dibujo de una misión en curso que tenga mapa.');
+                    }
+                    $query = $pdo->prepare('UPDATE hq_missions SET map_revealed = 1 WHERE id = ? AND operation_id = ?');
+                    $query->execute([$missionId, $id]);
                 } elseif ($action === 'mission' || $action === 'mission_update') {
                     $existing = null;
                     $missionId = burnout_hq_id($input, 'mission_id', $action !== 'mission_update');
@@ -274,7 +299,7 @@ try {
                         $query->execute([$id, $channel, $title, $briefing, $status, $catalogId, (int) $imported, $position]);
                         $result['mission_id'] = (int) $pdo->lastInsertId();
                     } else {
-                        $query = $pdo->prepare('UPDATE hq_missions SET title = ?, briefing = ?, catalog_id = ?, is_imported = ?, acknowledged_at = NULL WHERE id = ? AND operation_id = ?');
+                        $query = $pdo->prepare('UPDATE hq_missions SET title = ?, briefing = ?, catalog_id = ?, is_imported = ?, acknowledged_at = NULL, map_revealed = 0 WHERE id = ? AND operation_id = ?');
                         $query->execute([$title, $briefing, $catalogId, (int) $imported, $missionId, $id]);
                     }
                     $pdo->commit();
@@ -307,7 +332,7 @@ try {
                         } elseif ($status !== 'draft' && $mission['status'] !== 'active') {
                             throw new BurnoutUserException('Solo se puede finalizar o eliminar una mision en curso.');
                         }
-                        $query = $pdo->prepare("UPDATE hq_missions SET status = ?, acknowledged_at = CASE WHEN ? IN ('active', 'draft') THEN NULL ELSE acknowledged_at END WHERE id = ? AND operation_id = ?");
+                        $query = $pdo->prepare("UPDATE hq_missions SET status = ?, map_revealed = 0, acknowledged_at = CASE WHEN ? IN ('active', 'draft') THEN NULL ELSE acknowledged_at END WHERE id = ? AND operation_id = ?");
                         $query->execute([$status, $status, $missionId, $id]);
                         $pdo->commit();
                     }

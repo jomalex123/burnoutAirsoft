@@ -12,9 +12,7 @@ function burnout_render_map(string $id, bool $editable = true): void
 ?>
 <div class="burnout-map<?= $editable ? '' : ' burnout-map--readonly' ?>" id="<?= $escapedId ?>" data-burnout-map data-map-mode="<?= $editable ? 'edit' : 'readonly' ?>">
 <?php if ($editable): ?>
-<div class="admin-map-tools">
-  <button type="button" class="admin-map-tools-toggle" data-map-tools-toggle title="Ocultar herramientas" aria-label="Herramientas del mapa" aria-expanded="true" aria-controls="<?= $escapedId ?>-tools"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/></svg></button>
-  <div class="admin-map-toolbar" id="<?= $escapedId ?>-tools" role="group" aria-label="Herramientas de edición">
+<div class="admin-map-toolbar" role="group" aria-label="Herramientas de edición">
   <button type="button" data-map-tool="pan" title="Mover mapa" aria-label="Mover mapa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-2 7-6 7h-2c-2 0-3-1-4-3l-4-6a1.5 1.5 0 0 1 2-2Z"/></svg></button>
   <button type="button" data-map-tool="pen" title="Lápiz" aria-label="Lápiz" aria-pressed="true" class="is-active"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg></button>
   <button type="button" data-map-tool="line" title="Línea" aria-label="Línea" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 20 16-16"/><circle cx="4" cy="20" r="1"/><circle cx="20" cy="4" r="1"/></svg></button>
@@ -29,7 +27,6 @@ function burnout_render_map(string $id, bool $editable = true): void
   <button type="button" data-map-action="undo" title="Deshacer" aria-label="Deshacer" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5-6 6 6 6"/><path d="M3 11h11a6 6 0 0 1 6 6v2"/></svg></button>
   <button type="button" data-map-action="redo" title="Rehacer" aria-label="Rehacer" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/></svg></button>
   <button type="button" data-map-action="clear" title="Limpiar mapa" aria-label="Limpiar mapa" ><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
-  </div>
 </div>
 <div class="admin-map-fill-menu" id="<?= $escapedId ?>-adminMapFillOptions" data-map-fill-menu role="listbox" aria-label="Relleno de rectángulos y círculos" hidden>
   <button type="button" class="admin-map-fill-option" role="option" data-map-fill="none" aria-label="Sin relleno" title="Sin relleno" aria-selected="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="m5 19 14-14"/></svg></button>

@@ -165,15 +165,20 @@
             if (missionMapParent) {
                 missionMapParent.classList.add('is-open'); missionMapParent.setAttribute('aria-hidden', 'false');
                 document.body.classList.add('burnout-popup-open');
+            } else {
+                document.body.classList.remove('burnout-popup-open');
             }
             if (missionMapOpener && missionMapOpener.isConnected) missionMapOpener.focus();
         }
-        async function openMissionMap(id, editable, opener) {
+        async function openMissionMap(id, editable, opener, assigned) {
             if (missionMapBusy) return;
             var request = ++missionMapGeneration;
             missionMapId = Number(id); missionMapOpener = opener;
-            missionMapParent = editable ? catalogEditor : importPopup;
-            missionMapParent.classList.remove('is-open'); missionMapParent.setAttribute('aria-hidden', 'true');
+            missionMapParent = assigned ? null : editable ? catalogEditor : importPopup;
+            if (missionMapParent) {
+                missionMapParent.classList.remove('is-open'); missionMapParent.setAttribute('aria-hidden', 'true');
+            }
+            document.body.classList.add('burnout-popup-open');
             missionMapPopup.classList.add('is-open'); missionMapPopup.setAttribute('aria-hidden', 'false');
             var edit = missionMapPopup.querySelector('[data-hq-mission-map-editable]');
             var preview = missionMapPopup.querySelector('[data-hq-mission-map-preview]');
@@ -187,7 +192,9 @@
             // Ocultar el dibujo anterior mientras se recupera la misión elegida.
             (editable ? edit : preview).style.visibility = 'hidden';
             try {
-                var data = missionMapId ? await api('catalog_map', { catalog_id: missionMapId }) : { annotations: missionMapDraft };
+                var data = { annotations: missionMapDraft };
+                if (assigned) data = await api('mission_map_preview', { mission_id: missionMapId });
+                else if (missionMapId) data = await api('catalog_map', { catalog_id: missionMapId });
                 if (!root.isConnected || request !== missionMapGeneration) return;
                 await missionMapApi.setAnnotations(data.annotations);
                 if (!root.isConnected || request !== missionMapGeneration) return;
@@ -773,12 +780,14 @@
                 select.dataset.hqScriptSelect = mission.id;
                 row.append(select);
                 var actions = node('div', 'hq-script-actions');
-                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
+                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['map', 'Ver mapa'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
                     var button = node('button'); button.type = 'button'; button.title = item[1]; button.setAttribute('aria-label', item[1] + ': ' + mission.title);
                     button.dataset.hqScriptMission = mission.id; button.dataset.hqScriptAction = item[0];
+                    actions.append(button);
+                    if (item[0] === 'map') { mapIcon(button); return; }
                     button.disabled = !operation || operation.status !== 'active' || (item[0] === 'up' && index === 0) || (item[0] === 'down' && index === missions.length - 1);
                     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-                    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', item[2]); svg.append(path); button.append(svg); actions.append(button);
+                    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', item[2]); svg.append(path); button.append(svg);
                 });
                 row.append(actions); list.append(row);
             });
@@ -830,10 +839,15 @@
                     if (mission.status === 'draft') actions.append(missionButton('Iniciar', mission.id, 'active'));
                     if (mission.status === 'active') {
                         actions.append(missionButton('Completada', mission.id, 'completed'), missionButton('Fallida', mission.id, 'failed'), missionButton('Eliminar', mission.id, 'delete'));
+                        var revealed = Number(mission.map_revealed) === 1;
+                        var mapButton = missionButton(revealed ? 'Mapa compartido' : 'Mapa', mission.id, 'reveal-map');
+                        mapButton.disabled = revealed || Number(mission.map_available) !== 1;
+                        mapButton.title = revealed ? 'Anotaciones visibles para el enlace' : mapButton.disabled ? 'Esta misión no tiene un dibujo guardado' : 'Mostrar las anotaciones al enlace de este equipo';
+                        actions.append(mapButton);
                     }
                     if (mission.status !== 'draft') actions.append(missionButton('Reiniciar', mission.id, 'reset'));
                 }
-                actions.querySelectorAll('button').forEach(function (button) { button.disabled = operation.status !== 'active'; });
+                actions.querySelectorAll('button').forEach(function (button) { button.disabled = button.disabled || operation.status !== 'active'; });
                 footer.append(actions);
                 card.append(header, screen, footer);
                 list.append(card);
@@ -1099,6 +1113,7 @@
             }
             if (button.dataset.hqScriptAction) {
                 var scriptAction = button.dataset.hqScriptAction;
+                if (scriptAction === 'map') { openMissionMap(button.dataset.hqScriptMission, false, button, true); return; }
                 if (scriptAction === 'remove' && !window.confirm('¿Eliminar esta misión del guion? Se conservará en el historial como eliminada.')) return;
                 button.disabled = true;
                 try {
@@ -1171,6 +1186,11 @@
                     output.textContent = result.code;
                     output.hidden = false;
                     report('Código generado. Compártelo con el enlace del equipo.');
+                } else if (button.dataset.hqStatus === 'reveal-map') {
+                    await api('mission_map_reveal', { mission_id: button.dataset.hqMission }, true);
+                    if (selectedOperation !== operationId || !root.isConnected) return;
+                    report('Mapa compartido con el enlace del equipo.');
+                    await refresh();
                 } else {
                     await api(button.dataset.hqStatus === 'ack' ? 'ack' : 'mission_status', { mission_id: button.dataset.hqMission, status: button.dataset.hqStatus }, true);
                     report('Misión actualizada.');

@@ -285,6 +285,7 @@ CREATE TABLE IF NOT EXISTS hq_missions (
   catalog_id INT UNSIGNED DEFAULT NULL,
   is_imported TINYINT(1) NOT NULL DEFAULT 0,
   sort_order INT NOT NULL DEFAULT 0,
+  map_revealed TINYINT(1) NOT NULL DEFAULT 0,
   CONSTRAINT hq_missions_catalog_fk FOREIGN KEY (catalog_id) REFERENCES hq_mission_catalog(id) ON DELETE SET NULL,
   CONSTRAINT hq_missions_operation_fk FOREIGN KEY (operation_id) REFERENCES hq_operations(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -47,6 +47,8 @@ if (in_array('--install-local', $argv, true)) {
     }
     $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/2026_11_03_add_hq_maps.sql'));
     $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/2026_11_18_hq_mission_maps.sql'));
+    $column = $pdo->query("SHOW COLUMNS FROM hq_missions LIKE 'map_revealed'")->fetch();
+    if (!$column) $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/2026_11_30_hq_mission_map_reveal.sql'));
     $column = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hq_missions' AND COLUMN_NAME = 'sort_order'")->fetchColumn();
     if (!$column) $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/2026_11_03_hq_mission_order.sql'));
     $column = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hq_mission_catalog' AND COLUMN_NAME = 'category'")->fetchColumn();
@@ -460,10 +462,26 @@ BRIEFING,
     hq_check($status === 200, 'Importación de una misión desde el catálogo');
     [$status, $adminState] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
     $importedMission = array_values(array_filter($adminState['missions'], static fn ($mission) => $mission['title'] === $testTitle))[0];
+    $mapMission = ['operation_id' => $id, 'mission_id' => $importedMission['id']];
+    [$status, $preview] = hq_request($admin, 'mission_map_preview', $mapMission);
+    hq_check($status === 200 && $preview['annotations'] === $missionPng, 'HQ puede previsualizar el mapa de una misión pendiente');
+    [$status] = hq_request($alpha, 'mission_map_preview', $mapMission, false, true);
+    hq_check($status === 403, 'El enlace no puede usar la previsualización administrativa');
+    [$status] = hq_request($admin, 'mission_map_reveal', $mapMission, true);
+    hq_check($status === 422, 'HQ no comparte el mapa de una misión pendiente');
     hq_check($importResult['mission_id'] === (int) $importedMission['id'] && $importedMission['category'] === $catalogState['categories'][0] && $importedMission['team'] === 'alpha' && $importedMission['status'] === 'draft', 'La importación directa devuelve la misión pendiente y su categoría se muestra en el guion');
     $previousActive = array_values(array_filter($adminState['missions'], static fn ($mission) => $mission['team'] === 'alpha' && $mission['status'] === 'active'));
     foreach ($previousActive as $activeMission) hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $activeMission['id'], 'status' => 'reset'], true);
     hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $importedMission['id'], 'status' => 'active'], true);
+    [$status, $lockedMap] = hq_request($alpha, 'team_map', ['operation_id' => $id], false, true);
+    [$stateStatus, $lockedState] = hq_request($alpha, 'state', ['operation_id' => $id], false, true);
+    hq_check($status === 200 && $stateStatus === 200 && $lockedMap['mission_map'] === null && $lockedState['mission_map'] === null, 'La misión en curso empieza con el dibujo bloqueado');
+    [$status] = hq_request($alpha, 'mission_map_reveal', $mapMission, true, true);
+    hq_check($status === 403, 'El enlace no puede compartir su propio mapa');
+    [$status] = hq_request($admin, 'mission_map_reveal', $mapMission + ['csrf_token' => 'incorrecto'], true);
+    hq_check($status === 403, 'Compartir el mapa requiere CSRF');
+    [$status] = hq_request($admin, 'mission_map_reveal', $mapMission, true);
+    hq_check($status === 200, 'HQ comparte el mapa de la misión en curso');
     [$mapStatus, $teamMap] = hq_request($alpha, 'team_map', ['operation_id' => $id, 'team' => 'bravo', 'catalog_id' => $draftCatalog['catalog_id']], false, true);
     hq_check($mapStatus === 200 && $teamMap['mission_map']['mission_id'] === (int) $importedMission['id'] && $teamMap['mission_map']['annotations'] === $missionPng, 'El enlace recibe el mapa de su misión activa e ignora identificadores manipulados');
     [$mapStatus, $teamMapState] = hq_request($alpha, 'state', ['operation_id' => $id], false, true);
@@ -475,6 +493,10 @@ BRIEFING,
     hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $importedMission['id'], 'status' => 'reset'], true);
     [$mapStatus, $noMap] = hq_request($alpha, 'team_map', ['operation_id' => $id], false, true);
     hq_check($mapStatus === 200 && $noMap['mission_map'] === null, 'Sin misión activa desaparece el mapa de misión');
+    hq_request($admin, 'mission_status', $mapMission + ['status' => 'active'], true);
+    [$mapStatus, $noMap] = hq_request($alpha, 'team_map', ['operation_id' => $id], false, true);
+    hq_check($mapStatus === 200 && $noMap['mission_map'] === null, 'Al reiniciar y volver a iniciar, el dibujo requiere compartir de nuevo');
+    hq_request($admin, 'mission_status', $mapMission + ['status' => 'reset'], true);
     foreach ($previousActive as $activeMission) {
         hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $activeMission['id'], 'status' => 'active'], true);
         if ($activeMission['acknowledged_at'] !== null) hq_request($alpha, 'ack', ['operation_id' => $id, 'mission_id' => $activeMission['id']], true, true);

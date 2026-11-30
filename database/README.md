@@ -1,5 +1,13 @@
 # Base de datos y entornos
 
+### Compartir mapas de misiones (30/11/2026)
+
+`migrations/2026_11_30_hq_mission_map_reveal.sql` añade `hq_missions.map_revealed`,
+desactivado por defecto también para misiones existentes. Aplicar una sola vez con
+copia previa después de instalar `2026_11_18_hq_mission_maps.sql` y antes de desplegar
+el código de HQ. Aplicada en XAMPP local con copia verificada y conservación de las
+10 filas originales. Pendiente en PRE y PRO.
+
 ### Mapas de misiones (18/11/2026)
 
 `migrations/2026_11_18_hq_mission_maps.sql` crea `hq_mission_maps`, con un PNG de

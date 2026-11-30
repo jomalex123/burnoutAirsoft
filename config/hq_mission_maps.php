@@ -6,7 +6,7 @@ require_once __DIR__ . '/hq.php';
 function burnout_hq_team_mission_map(int $operationId, string $team, bool $includeImage = false): ?array
 {
     $fields = $includeImage ? ', mm.annotations' : '';
-    $query = burnout_pdo()->prepare("SELECT m.id, SHA2(mm.annotations, 256) AS version" . $fields . " FROM hq_missions m JOIN hq_operations o ON o.id = m.operation_id LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id WHERE m.operation_id = ? AND m.team = ? AND m.status = 'active' AND o.status = 'active' ORDER BY m.id LIMIT 1");
+    $query = burnout_pdo()->prepare("SELECT m.id, SHA2(mm.annotations, 256) AS version" . $fields . " FROM hq_missions m JOIN hq_operations o ON o.id = m.operation_id JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id WHERE m.operation_id = ? AND m.team = ? AND m.status = 'active' AND m.map_revealed = 1 AND o.status = 'active' ORDER BY m.id LIMIT 1");
     $query->execute([$operationId, $team]);
     $row = $query->fetch();
     if (!$row) return null;
