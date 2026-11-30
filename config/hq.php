@@ -92,14 +92,22 @@ function burnout_hq_state(int $operationId, ?string $team, string $channel, int 
 {
     $pdo = burnout_pdo();
     $operation = burnout_hq_operation($operationId);
-    $fields = $team === null ? 'id, team, title, briefing, status, catalog_id, is_imported, acknowledged_at, updated_at' : 'id, team, title, briefing, status, acknowledged_at, updated_at';
-    $sql = 'SELECT ' . $fields . ' FROM hq_missions WHERE operation_id = ?';
+    $sql = 'SELECT m.id, m.team, m.title, m.briefing, m.status, m.acknowledged_at, m.updated_at';
+    if ($team === null) {
+        $sql .= ", m.catalog_id, m.is_imported, COALESCE(c.category, '') AS category,
+            m.map_revealed, mm.catalog_id IS NOT NULL AS map_available
+            FROM hq_missions m LEFT JOIN hq_mission_catalog c ON c.id = m.catalog_id
+            LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id";
+    } else {
+        $sql .= ' FROM hq_missions m';
+    }
+    $sql .= ' WHERE m.operation_id = ?';
     $params = [$operationId];
     if ($team !== null) {
-        $sql .= " AND team = ? AND status <> 'draft'";
+        $sql .= " AND m.team = ? AND m.status <> 'draft'";
         $params[] = $team;
     }
-    $query = $pdo->prepare($sql . ' ORDER BY sort_order ASC, id DESC');
+    $query = $pdo->prepare($sql . ' ORDER BY m.sort_order ASC, m.id DESC');
     $query->execute($params);
     $missions = $query->fetchAll();
     $channel = $team ?? $channel;
@@ -137,10 +145,29 @@ function burnout_hq_catalog_item(int $id): array
     return $item;
 }
 
-function burnout_hq_catalog_store(string $title, string $briefing): int
+function burnout_hq_catalog_category(array $input): string
+{
+    $value = $input['category'] ?? '';
+    if (!is_string($value)) {
+        throw new BurnoutUserException('Revisa la categoría de la misión.');
+    }
+    if (trim($value) === '') {
+        return '';
+    }
+    $query = burnout_pdo()->prepare('SELECT name FROM hq_mission_categories WHERE name = ?');
+    $query->execute([burnout_hq_text($input, 'category', 80)]);
+    $name = $query->fetchColumn();
+    if ($name === false) {
+        throw new BurnoutUserException('Selecciona una categoría del listado.');
+    }
+    return $name;
+}
+
+function burnout_hq_catalog_store(string $title, string $briefing, string $category = ''): int
 {
     $pdo = burnout_pdo();
-    $query = $pdo->prepare('INSERT INTO hq_mission_catalog (title, briefing, content_hash) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), is_available = 1');
-    $query->execute([$title, $briefing, hash('sha256', $title . "\n" . $briefing)]);
+    $query = $pdo->prepare("INSERT INTO hq_mission_catalog (title, briefing, content_hash, category) VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), is_available = 1, category = COALESCE(NULLIF(VALUES(category), ''), category)");
+    $query->execute([$title, $briefing, hash('sha256', $title . "\n" . $briefing), $category]);
     return (int) $pdo->lastInsertId();
 }

@@ -4,10 +4,9 @@ Los mapas del catálogo de misiones se editan en un popup desde «Editar misión
 consultan en lectura desde la columna «Mapa» de «Importar misión». Se guardan como
 PNG en `hq_mission_maps` mediante endpoints exclusivos de administración. El mapa
 general del HQ conserva sus anotaciones solo en memoria. El mapa del enlace HQ carga
-en lectura el dibujo de la misión activa de su propio equipo, mediante `team_map`,
-y lo retira si deja de haber una misión activa. Ver `docs/hq.md` y la
-migración `2026_11_18_hq_mission_maps.sql` (aplicada en local, PRE y PRO el 18/11/2026,
-con copias previas y verificación de integridad).
+en lectura el dibujo de la misión activa de su equipo mediante `team_map` cuando
+HQ pulsa «Mapa» en Misiones. Al reiniciar o finalizar se retira el dibujo. Ver `docs/hq.md` y la
+migración `2026_11_18_hq_mission_maps.sql` (aplicada en local y PRE; PRO pendiente).
 
 ## Entorno local actual
 

@@ -3,22 +3,24 @@
 .burnout-map [hidden] { display: none !important; }
 .burnout-map button { font-family: inherit; font-weight: 700; cursor: pointer; border-radius: 0; transition: background .2s ease, color .2s ease, border-color .2s ease; }
 .burnout-map button:disabled { opacity: .4; cursor: default; }
-.burnout-map .admin-map-toolbar { display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: center; gap: 8px; padding: 12px; margin-bottom: 18px; background: #f4f4f4; border: 1px solid #e5e5e5; }
+.burnout-map .admin-map-toolbar { display: flex; min-width: 0; overflow-x: auto; align-items: center; gap: 8px; padding: 12px; margin-bottom: 12px; background: #f4f4f4; border: 1px solid #e5e5e5; }
 .burnout-map .admin-map-toolbar > * { flex-shrink: 0; }
-.burnout-map .admin-map-toolbar button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 8px; margin: 0; background: #fff; color: #151515; border: 1px solid #ddd; font-size: 14px; }
+.burnout-map :is(.admin-map-toolbar button, .admin-map-fullscreen-button) { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 8px; margin: 0; background: #fff; color: #151515; border: 1px solid #ddd; font-size: 14px; }
 .burnout-map .admin-map-toolbar button.is-active,
-.burnout-map .admin-map-toolbar button:not(:disabled):hover { background: #df1f29; color: #fff; border-color: #df1f29; }
-.burnout-map .admin-map-toolbar button:focus-visible,
+.burnout-map :is(.admin-map-toolbar button, .admin-map-fullscreen-button):not(:disabled):hover { background: #df1f29; color: #fff; border-color: #df1f29; }
+.burnout-map :is(.admin-map-toolbar button, .admin-map-fullscreen-button):focus-visible,
 .burnout-map .admin-map-toolbar input:focus-visible,
 .burnout-map .admin-map-viewport:focus-visible { outline: 2px solid #df1f29; outline-offset: 2px; }
+.burnout-map .admin-map-toolbar :is(button, input):focus-visible { outline-offset: -2px; }
 .burnout-map .admin-map-toolbar label { display: inline-flex; align-items: center; gap: 8px; margin: 0 4px; font-size: 14px; }
 .burnout-map .admin-map-toolbar input[type="color"] { width: 32px; height: 32px; padding: 2px; border: 1px solid #ccc; cursor: pointer; }
 .burnout-map .admin-map-toolbar input[type="range"] { width: 80px; accent-color: #df1f29; }
-.burnout-map .admin-map-toolbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.burnout-map :is(.admin-map-toolbar, .admin-map-fullscreen-button) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .burnout-map .admin-map-toolbar output { min-width: 32px; white-space: nowrap; }
-.burnout-map .admin-map-toolbar .admin-map-fullscreen-button { margin-left: auto; position: sticky; right: 0; box-shadow: -6px 0 8px #f4f4f4; }
 .burnout-map .admin-map-canvas-wrap { position: relative; border: 1px solid #ddd; background: #eaeaea; padding: 12px; }
-.burnout-map .admin-map-zoom { position: absolute; right: 24px; bottom: 24px; z-index: 1; display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 3px 12px rgba(21,21,21,.18); overflow: hidden; }
+.burnout-map .admin-map-view { position: relative; width: 100%; }
+.burnout-map .admin-map-fullscreen-button { position: absolute; top: 12px; right: 12px; z-index: 1; border-radius: 8px; box-shadow: 0 3px 12px rgba(21,21,21,.18); }
+.burnout-map .admin-map-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 1; display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 3px 12px rgba(21,21,21,.18); overflow: hidden; }
 .burnout-map .admin-map-zoom button { width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: #fff; color: #151515; font-size: 26px; }
 .burnout-map .admin-map-zoom button:not(:disabled):hover { background: #df1f29; color: #fff; }
 .burnout-map .admin-map-zoom button:focus-visible { outline: 2px solid #df1f29; outline-offset: -2px; }
@@ -43,9 +45,10 @@
 .burnout-map .admin-map-fill-menu svg,
 .burnout-map .admin-map-toolbar [data-map-fill-toggle] svg { color: var(--admin-map-fill-color, #df1f29); }
 .burnout-map:fullscreen { display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: 100%; padding: 16px; background: #f4f4f4; overflow: auto; }
-.burnout-map:fullscreen .admin-map-toolbar { flex-shrink: 0; margin-bottom: 12px; }
-.burnout-map:fullscreen .admin-map-canvas-wrap { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; }
-.burnout-map:fullscreen .admin-map-viewport { width: min(100%, calc((100vh - 126px) * 1.41468)); width: min(100%, calc((100dvh - 126px) * 1.41468)); max-height: 100%; }
+.burnout-map:fullscreen .admin-map-toolbar { flex-shrink: 0; }
+.burnout-map:fullscreen .admin-map-canvas-wrap { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; container-type: size; }
+.burnout-map:fullscreen .admin-map-view { width: min(100%, calc((100vh - 126px) * 1.41468)); width: min(100%, calc(100cqh * 1.41468)); }
+.burnout-map:fullscreen .admin-map-viewport { max-height: 100cqh; }
 @media (max-width: 640px) {
   .burnout-map .admin-map-canvas-wrap { padding: 4px; }
 }

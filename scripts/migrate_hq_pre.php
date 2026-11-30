@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // Uso CLI: sin argumentos inspecciona; --apply hace backup, migra y verifica PRE.
 // --categories selecciona exclusivamente la migracion de categorias del 04/11/2026.
+// --map-reveal selecciona exclusivamente la migracion de desbloqueo del mapa.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 putenv('BURNOUT_ENV_FILE=' . dirname(__DIR__) . '/config/env.php');
 putenv('BURNOUT_ENV=pre');
@@ -23,7 +24,7 @@ function burnout_pre_columns(PDO $pdo, string $table): array
     return $columns;
 }
 
-function burnout_pre_table_snapshot(PDO $pdo, string $table, $backup = null): array
+function burnout_pre_table_snapshot(PDO $pdo, string $table, $backup = null, ?string $addedColumn = null): array
 {
     $quoted = burnout_pre_identifier($table);
     $query = $pdo->query('SHOW CREATE TABLE ' . $quoted);
@@ -42,7 +43,13 @@ function burnout_pre_table_snapshot(PDO $pdo, string $table, $backup = null): ar
     ksort($primary);
     $order = $primary ? ' ORDER BY ' . implode(', ', array_map('burnout_pre_identifier', $primary)) : '';
     if (is_resource($backup)) gzwrite($backup, "\n-- Table " . $quoted . "\n" . $create . ";\n");
-    $query = $pdo->query('SELECT * FROM ' . $quoted . $order);
+    $selection = '*';
+    if ($addedColumn !== null) {
+        $original = array_diff(array_column($columns, 'Field'), [$addedColumn]);
+        $selection = implode(', ', array_map('burnout_pre_identifier', $original));
+        $create = preg_replace('/^  ' . preg_quote(burnout_pre_identifier($addedColumn), '/') . ' [^\r\n]*\R/m', '', $create);
+    }
+    $query = $pdo->query('SELECT ' . $selection . ' FROM ' . $quoted . $order);
     $hash = hash_init('sha256');
     $unordered = [];
     $rows = 0;
@@ -122,6 +129,14 @@ try {
         '2026_11_03_hq_mission_classification.sql' => !isset($catalog['category']) && !isset($catalog['mission_type']),
         '2026_11_18_hq_mission_maps.sql' => !isset($initial['hq_mission_maps']),
     ];
+    $mapReveal = '2026_11_30_hq_mission_map_reveal.sql';
+    $plan[$mapReveal] = !isset($missions['map_revealed']);
+    if (in_array('--map-reveal', $argv, true)) {
+        if ($plan['2026_11_03_hq_mission_order.sql'] || $plan['2026_11_18_hq_mission_maps.sql']) {
+            throw new RuntimeException('Instala primero el orden del guion y los mapas de misión.');
+        }
+        $plan = [$mapReveal => $plan[$mapReveal]];
+    }
     if (isset($initial['hq_mission_catalog']) !== isset($missions['catalog_id']) || isset($catalog['category']) !== isset($catalog['mission_type'])) {
         throw new RuntimeException('Se ha detectado una migracion parcial; revisar antes de continuar.');
     }
@@ -183,6 +198,12 @@ try {
         burnout_pre_check(!array_diff($fields, array_keys(burnout_pre_columns($pdo, $table))), 'Columnas completas: ' . $table);
     }
     $missions = burnout_pre_columns($pdo, 'hq_missions');
+    if (!empty($plan[$mapReveal])) {
+        $reveal = $missions['map_revealed'] ?? [];
+        burnout_pre_check(($reveal['COLUMN_TYPE'] ?? '') === 'tinyint(1)' && ($reveal['IS_NULLABLE'] ?? '') === 'NO' &&
+            trim((string) ($reveal['COLUMN_DEFAULT'] ?? ''), "'") === '0', 'El mapa se oculta por defecto');
+        burnout_pre_check((int) $pdo->query('SELECT COUNT(*) FROM hq_missions WHERE map_revealed <> 0')->fetchColumn() === 0, 'Las misiones previas empiezan con las anotaciones ocultas');
+    }
     burnout_pre_check(str_contains($missions['status']['COLUMN_TYPE'], "'deleted'") && $missions['status']['COLUMN_DEFAULT'] === 'draft', 'Estados de mision y valor Pendiente correctos');
     burnout_pre_check(str_contains(burnout_pre_columns($pdo, 'hq_maps')['annotations']['COLUMN_TYPE'], 'mediumblob'), 'Anotaciones almacenadas en MEDIUMBLOB');
     burnout_pre_check(str_contains(burnout_pre_columns($pdo, 'hq_mission_maps')['annotations']['COLUMN_TYPE'], 'mediumblob'), 'Mapas de mision almacenados en MEDIUMBLOB');
@@ -247,7 +268,8 @@ try {
 
     $stage = 'integridad de las tablas previas';
     foreach ($baseline as $table => $snapshot) {
-        burnout_pre_check(burnout_pre_table_snapshot($pdo, $table) === $snapshot, 'Esquema y datos previos intactos: ' . $table);
+        $addedColumn = $table === 'hq_missions' && !empty($plan[$mapReveal]) ? 'map_revealed' : null;
+        burnout_pre_check(burnout_pre_table_snapshot($pdo, $table, null, $addedColumn) === $snapshot, 'Esquema y datos previos intactos: ' . $table);
     }
     echo "PRE: migraciones HQ y verificaciones completadas.\n";
 } catch (Throwable $exception) {

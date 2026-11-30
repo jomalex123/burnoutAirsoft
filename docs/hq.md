@@ -30,23 +30,25 @@ los cambios del dibujo. En una misión nueva, el mapa queda como borrador hasta 
 La tabla de «Importar misión» incluye una columna «Mapa». Su icono abre el dibujo
 guardado en modo lectura, con zoom y pantalla completa. Una misión sin anotaciones
 muestra el plano vacío. El cierre devuelve a la tabla, conservando filtros y selección.
+En «Gestionar guion», el mismo icono aparece entre las flechas de orden y la
+papelera. Abre el mapa de la misión asignada en modo lectura.
 
 Los PNG se guardan en `hq_mission_maps`, asociados por `catalog_id`. Los endpoints
 `catalog_map` (GET) y `catalog_map_save` (POST con CSRF) requieren administrador.
 El tamaño del canvas es 1600 × 1131 y el límite del dato recibido es 4 MB.
 La consulta del catálogo no incluye las imágenes; se recuperan al abrir el popup.
-Estos mapas no cambian el mapa temporal de la partida. El enlace de equipo muestra
-en lectura el mapa guardado de su misión en curso. Al cambiar la misión o actualizar
-su dibujo, el sondeo detecta la nueva versión y descarga el PNG mediante `team_map`.
-Sin misión activa o sin dibujo, se muestra solo el plano. El servidor determina el
-equipo desde la sesión y no admite elegir otra misión o equipo mediante parámetros.
+Estos mapas no cambian el mapa temporal de la partida. El enlace empieza con el plano
+base. En «Misiones», el botón «Mapa» comparte el dibujo guardado de la misión en curso
+con el enlace de ese equipo. El sondeo descarga el PNG mediante `team_map` cuando
+se comparte o se actualiza. Finalizar, retirar o reiniciar la misión vuelve a ocultar
+el dibujo. El servidor determina el equipo desde la sesión.
 El catálogo y los mapas de otras misiones siguen reservados a administración.
 
 Migración: `database/migrations/2026_11_18_hq_mission_maps.sql`, aplicada en local
 el 18/11/2026 con copia previa. Aplicada también en PRE el 18/11/2026, con copia
-SQL gzip y verificación de integridad de las 19 tablas previas. Aplicada en PRO
-el 18/11/2026 con autorización expresa, copia SQL gzip validada y conservación
-comprobada del esquema y los datos de sus 19 tablas previas.
+SQL gzip y verificación de integridad de las 19 tablas previas. PRO sigue pendiente.
+El desbloqueo requiere `2026_11_30_hq_mission_map_reveal.sql`, aplicada en XAMPP
+local y en PRE con copia previa y verificación de los datos existentes. PRO sigue pendiente.
 Comprobaciones: `node scripts/check_hq_mission_maps.js` y `scripts/check_hq.php`.
 
 Referencia funcional y técnica de `admin_hq.php`, `hq_equipo.php` y `hq_api.php`.
@@ -103,9 +105,10 @@ sin canvas de dibujo, controles de edición ni sus ventanas.
 `burnoutMap`, con `load`, `flush`, `closePopups` y `destroy`. La inicialización es
 idempotente; al retirar la página se eliminan listeners y anotaciones temporales.
 Zoom, pantalla completa, capas y errores usan el mismo código en ambos modos.
-Los modos editor y lectura comparten la barra de controles y el diseño responsive.
-El zoom se mantiene flotante en la esquina inferior derecha del mapa, como en el
-editor original; pantalla completa permanece en la barra superior.
+La barra de herramientas está visible en el editor. El visor de solo lectura,
+incluidas las vistas previas de importación y del enlace, solo muestra los controles sobre el mapa.
+En ambos modos, el botón de pantalla completa está en la esquina superior derecha
+y el zoom en la inferior derecha, con margen respecto al plano.
 
 Para reutilizarlo, incluir el renderer con `require_once`, cargar `map.css` después
 de los estilos base y `map.js` antes del script de página, y llamar a
@@ -143,7 +146,7 @@ Pruebas de rellenos y selector: `node scripts/check_hq_map_fill.js`.
 
 El enlace de equipo usa el mismo componente en modo lectura debajo de Misiones, plegado por
 defecto. Muestra el mismo plano PNG, con desplazamiento nativo, zoom 100–300 % en
-pasos de 25 % y pantalla completa del mapa y su botonera. No contiene canvas de
+pasos de 25 % y pantalla completa del mapa. No contiene canvas de
 edición ni consulta/guarda anotaciones administrativas. Incluye una capa vacía
 `data-map-overlay` reservada para detalles de misión futuros, todavía sin datos.
 Lo inicializa `initBurnoutMapsPage`, compatible con carga directa y parcial.
@@ -170,11 +173,12 @@ devuelve a Pendiente y elimina la confirmación de recepción. Eliminar conserva
 Ajustes contiene tres paneles fijos, sin desplegables:
 
 1. **GESTIONAR GUION:** dos columnas iguales por encima de 640 px; en móvil se apilan.
-   A la izquierda se elige equipo y se introducen nombre y guion. Añadir misión está
-   a la derecha del formulario y siempre guarda como Pendiente. A la derecha están
-   Importar misión y la lista compacta de títulos asignados, con subir, bajar y papelera.
-   Las nuevas misiones van al final. El orden se guarda por operación y se respeta al
-   filtrar por equipo. La papelera retira del guion y conserva el estado Eliminada.
+   A la izquierda se elige el equipo y se muestran sus misiones, con subir, bajar y papelera.
+   Al elegir una misión de la lista, la derecha muestra su nombre, categoría del catálogo
+   y guion en campos de solo lectura. Confirmar Importar añade la misión directamente
+   como Pendiente al final del equipo seleccionado y abre su vista previa.
+   Subir y bajar cambian el orden dentro del equipo. La papelera retira del guion y
+   conserva el estado Eliminada. Las nuevas entradas se crean en Gestionar Misiones.
 2. **ENLACES DE EQUIPO:** genera códigos independientes de Alpha y Bravo. Solo se
    muestra cada código al generarlo; renovarlo revoca las sesiones anteriores del equipo.
 3. **GESTIONAR MISIONES:** catálogo global, independiente de la partida seleccionada.

@@ -7,7 +7,8 @@
         root.dataset.hqReady = 'true';
         var teamView = root.dataset.hqMode === 'team';
         var operationId = teamView ? Number(new URLSearchParams(window.location.search).get('operacion')) || 0 : 0;
-        var missionTeam = 'alpha', missionCards = new Map(), scriptSignature = '';
+        var missionTeam = 'alpha', missionCards = new Map(), scriptSignature = '', scriptMissions = [];
+        var scriptTeam = root.querySelector('[data-hq-script-team]'), selectedScriptMission = 0;
         var channel = 'alpha', section = teamView ? 'canales' : 'mapa';
         var cursor = 0, generation = 0, signature = '', timer, connected = false, connectionFailed = false, operation, operations = [];
         var selectionGeneration = 0;
@@ -44,7 +45,7 @@
         var statusLabels = { draft: 'Pendiente', active: 'En curso', completed: 'Completada', failed: 'Fallida', deleted: 'Eliminada' };
         var feedback = root.querySelector('[data-hq-feedback]');
         var signal = root.querySelector('[data-hq-signal]');
-        var catalog = [], catalogCategories = [], catalogGeneration = 0, importTarget = null, importOpener = null;
+        var catalog = [], catalogCategories = [], catalogGeneration = 0, importTarget = null, importOpener = null, importing = false;
         var importPopup = root.querySelector('[data-hq-import-popup]');
         var filterPopup = root.querySelector('[data-hq-catalog-filter-popup]');
         var filterOpener = null;
@@ -164,15 +165,20 @@
             if (missionMapParent) {
                 missionMapParent.classList.add('is-open'); missionMapParent.setAttribute('aria-hidden', 'false');
                 document.body.classList.add('burnout-popup-open');
+            } else {
+                document.body.classList.remove('burnout-popup-open');
             }
             if (missionMapOpener && missionMapOpener.isConnected) missionMapOpener.focus();
         }
-        async function openMissionMap(id, editable, opener) {
+        async function openMissionMap(id, editable, opener, assigned) {
             if (missionMapBusy) return;
             var request = ++missionMapGeneration;
             missionMapId = Number(id); missionMapOpener = opener;
-            missionMapParent = editable ? catalogEditor : importPopup;
-            missionMapParent.classList.remove('is-open'); missionMapParent.setAttribute('aria-hidden', 'true');
+            missionMapParent = assigned ? null : editable ? catalogEditor : importPopup;
+            if (missionMapParent) {
+                missionMapParent.classList.remove('is-open'); missionMapParent.setAttribute('aria-hidden', 'true');
+            }
+            document.body.classList.add('burnout-popup-open');
             missionMapPopup.classList.add('is-open'); missionMapPopup.setAttribute('aria-hidden', 'false');
             var edit = missionMapPopup.querySelector('[data-hq-mission-map-editable]');
             var preview = missionMapPopup.querySelector('[data-hq-mission-map-preview]');
@@ -186,7 +192,9 @@
             // Ocultar el dibujo anterior mientras se recupera la misión elegida.
             (editable ? edit : preview).style.visibility = 'hidden';
             try {
-                var data = missionMapId ? await api('catalog_map', { catalog_id: missionMapId }) : { annotations: missionMapDraft };
+                var data = { annotations: missionMapDraft };
+                if (assigned) data = await api('mission_map_preview', { mission_id: missionMapId });
+                else if (missionMapId) data = await api('catalog_map', { catalog_id: missionMapId });
                 if (!root.isConnected || request !== missionMapGeneration) return;
                 await missionMapApi.setAnnotations(data.annotations);
                 if (!root.isConnected || request !== missionMapGeneration) return;
@@ -196,17 +204,6 @@
             } catch (error) {
                 if (request === missionMapGeneration) { message.textContent = error.message; message.classList.add('is-error'); }
             }
-        }
-        function missionSource(form, item) {
-            form.elements.catalog_id.value = item ? item.id : '';
-            form.elements.title.readOnly = Boolean(item);
-            form.elements.briefing.readOnly = Boolean(item);
-            if (item) {
-                form.elements.title.value = item.title;
-                form.elements.briefing.value = item.briefing;
-            }
-            var note = form.querySelector('[data-hq-source-note]');
-            if (note) note.textContent = item ? 'Misión importada. Importa otra misión para sustituir el nombre y el guion.' : 'Importa una misión o escribe una nueva. Las misiones manuales se guardan también en el catálogo.';
         }
         var catalogTables = [];
         function normalizeCatalog(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es'); }
@@ -282,8 +279,8 @@
                 renderCatalogTable(state);
             });
             var categorySelect = root.querySelector('[data-hq-form="catalog_save"]').elements.category;
-            var selected = categorySelect.value;
             var categories = catalogCategories.slice().sort(function (a, b) { return a.localeCompare(b, 'es'); });
+            var selected = categorySelect.value;
             if (selected && !categories.includes(selected)) categories.push(selected);
             categorySelect.replaceChildren(node('option', '', 'Sin clasificar')); categorySelect.firstElementChild.value = '';
             categories.forEach(function (category) { var option = node('option', '', category); option.value = category; categorySelect.append(option); });
@@ -308,30 +305,35 @@
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }
         function closeImport() {
-            if (!importPopup) return;
+            if (!importTarget) return;
             importPopup.classList.remove('is-open'); importPopup.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('burnout-popup-open'); importTarget = null;
             if (importOpener && importOpener.isConnected) importOpener.focus();
+            importOpener = null;
         }
         function selectImportItem(id) {
             var item = catalog.find(function (entry) { return Number(entry.id) === Number(id); });
             importPopup.querySelector('[data-hq-import-select]').value = item ? item.id : '';
             importPopup.querySelector('[data-hq-import-preview]').textContent = item ? item.title + '\n\n' + item.briefing : 'Selecciona una misión para consultar su guion.';
-            importPopup.querySelector('[data-hq-import-accept]').disabled = !item;
+            importPopup.querySelector('[data-hq-import-accept]').disabled = !item || importing;
             catalogTables.find(function (state) { return state.element.dataset.hqCatalogBrowser === 'import'; }).selected = item ? item.id : 0;
         }
         async function openImport(button) {
-            importTarget = button.closest('[data-hq-form]') || root.querySelector('[data-hq-form="mission"]'); importOpener = button;
+            if (!operation || operation.status !== 'active' || importing) return;
+            var target = { operationId: operationId, team: scriptTeam.value };
+            importTarget = target; importOpener = button;
             importPopup.classList.add('is-open'); importPopup.setAttribute('aria-hidden', 'false'); document.body.classList.add('burnout-popup-open');
             selectImportItem(0);
             var browser = importPopup.querySelector('[data-hq-catalog-browser]'); browser.hidden = true;
             importPopup.querySelector('[data-hq-import-feedback]').textContent = 'Cargando misiones...';
             importPopup.querySelector('[data-hq-import-close][type="button"]').focus();
             try {
-                if (!await loadCatalog() || !importTarget) return;
+                if (!await loadCatalog() || importTarget !== target) return;
                 browser.hidden = false; importPopup.querySelector('[data-hq-import-feedback]').textContent = '';
                 browser.querySelector('[data-hq-filter="search"]').focus();
-            } catch (error) { importPopup.querySelector('[data-hq-import-feedback]').textContent = error.message; }
+            } catch (error) {
+                if (importTarget === target) importPopup.querySelector('[data-hq-import-feedback]').textContent = error.message;
+            }
         }
         function closeCatalogEditor() {
             if (!catalogEditor) return;
@@ -494,12 +496,30 @@
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeImport(); }
                 trapPopupFocus(event, importPopup);
             });
-            importPopup.querySelector('[data-hq-import-form]').addEventListener('submit', function (event) {
+            importPopup.querySelector('[data-hq-import-form]').addEventListener('submit', async function (event) {
                 event.preventDefault();
                 var id = importPopup.querySelector('[data-hq-import-select]').value;
-                var item = catalog.find(function (entry) { return Number(entry.id) === Number(id); });
-                if (!item || !importTarget || !importTarget.isConnected) return;
-                missionSource(importTarget, item); closeImport();
+                var target = importTarget;
+                if (!id || !target || target.operationId !== operationId || importing) return;
+                var accept = importPopup.querySelector('[data-hq-import-accept]');
+                var message = importPopup.querySelector('[data-hq-import-feedback]');
+                importing = true;
+                accept.disabled = true;
+                message.textContent = 'Importando misión…';
+                try {
+                    var result = await api('mission', { operation_id: target.operationId, team: target.team, catalog_id: id }, true);
+                    if (!root.isConnected || target.operationId !== operationId) return;
+                    if (target.team === scriptTeam.value) selectedScriptMission = Number(result.mission_id);
+                    if (importTarget === target) closeImport();
+                    report('Misión importada.');
+                    await refresh();
+                } catch (error) {
+                    if (importTarget === target) message.textContent = error.message;
+                    else if (root.isConnected && target.operationId === operationId) report(error.message, true);
+                } finally {
+                    importing = false;
+                    if (importTarget === target) accept.disabled = !importPopup.querySelector('[data-hq-import-select]').value;
+                }
             });
         }
         function node(tag, className, text) {
@@ -731,33 +751,53 @@
             button.dataset.hqStatus = status;
             return button;
         }
-        function renderScript(missions) {
+        function selectScriptMission(mission) {
+            selectedScriptMission = mission ? Number(mission.id) : 0;
+            root.querySelector('[data-hq-script-title]').value = mission?.title || '';
+            root.querySelector('[data-hq-script-category]').value = mission ? classificationLabel(mission.category) : '';
+            root.querySelector('[data-hq-script-briefing]').value = mission?.briefing || '';
+            root.querySelectorAll('[data-hq-script-select]').forEach(function (button) {
+                button.setAttribute('aria-pressed', String(Number(button.dataset.hqScriptSelect) === selectedScriptMission));
+            });
+        }
+        function renderScript() {
             var list = root.querySelector('[data-hq-script-list]');
             if (!list) return;
-            var nextSignature = operationId + ':' + (operation ? operation.status : '') + JSON.stringify(missions);
+            var team = scriptTeam.value;
+            var missions = scriptMissions.filter(function (mission) { return mission.team === team && mission.status !== 'deleted'; });
+            var nextSignature = JSON.stringify([operationId, operation?.status, team, missions]);
             if (nextSignature === scriptSignature) return;
             scriptSignature = nextSignature;
             var focused = list.contains(document.activeElement) ? document.activeElement : null;
-            var focusMission = focused && focused.dataset.hqScriptMission, focusAction = focused && focused.dataset.hqScriptAction;
+            var focusMission = focused && (focused.dataset.hqScriptMission || focused.dataset.hqScriptSelect);
+            var focusAction = focused && focused.dataset.hqScriptAction;
             list.replaceChildren();
-            missions = missions.filter(function (mission) { return mission.status !== 'deleted'; });
-            if (!missions.length) list.append(node('li', 'hq-script-row hq-muted', 'No hay misiones en esta partida.'));
+            if (!missions.length) list.append(node('li', 'hq-script-row hq-muted', 'No hay misiones para este equipo.'));
             missions.forEach(function (mission, index) {
                 var row = node('li', 'hq-script-row');
-                row.append(node('span', '', mission.title));
+                var select = node('button', 'hq-script-select', mission.title);
+                select.type = 'button';
+                select.dataset.hqScriptSelect = mission.id;
+                row.append(select);
                 var actions = node('div', 'hq-script-actions');
-                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
+                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['map', 'Ver mapa'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
                     var button = node('button'); button.type = 'button'; button.title = item[1]; button.setAttribute('aria-label', item[1] + ': ' + mission.title);
                     button.dataset.hqScriptMission = mission.id; button.dataset.hqScriptAction = item[0];
+                    actions.append(button);
+                    if (item[0] === 'map') { mapIcon(button); return; }
                     button.disabled = !operation || operation.status !== 'active' || (item[0] === 'up' && index === 0) || (item[0] === 'down' && index === missions.length - 1);
                     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-                    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', item[2]); svg.append(path); button.append(svg); actions.append(button);
+                    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', item[2]); svg.append(path); button.append(svg);
                 });
                 row.append(actions); list.append(row);
             });
+            selectScriptMission(missions.find(function (mission) { return Number(mission.id) === selectedScriptMission; }));
             if (focusMission) {
-                var next = Array.from(list.querySelectorAll('button')).find(function (button) { return button.dataset.hqScriptMission === focusMission && button.dataset.hqScriptAction === focusAction && !button.disabled; });
-                if (next) next.focus();
+                var next = Array.from(list.querySelectorAll('button')).find(function (button) {
+                    if (button.disabled) return false;
+                    return focusAction ? button.dataset.hqScriptMission === focusMission && button.dataset.hqScriptAction === focusAction : button.dataset.hqScriptSelect === focusMission;
+                });
+                (next || scriptTeam).focus();
             }
         }
         function renderMissions(missions) {
@@ -799,10 +839,15 @@
                     if (mission.status === 'draft') actions.append(missionButton('Iniciar', mission.id, 'active'));
                     if (mission.status === 'active') {
                         actions.append(missionButton('Completada', mission.id, 'completed'), missionButton('Fallida', mission.id, 'failed'), missionButton('Eliminar', mission.id, 'delete'));
+                        var revealed = Number(mission.map_revealed) === 1;
+                        var mapButton = missionButton(revealed ? 'Mapa compartido' : 'Mapa', mission.id, 'reveal-map');
+                        mapButton.disabled = revealed || Number(mission.map_available) !== 1;
+                        mapButton.title = revealed ? 'Anotaciones visibles para el enlace' : mapButton.disabled ? 'Esta misión no tiene un dibujo guardado' : 'Mostrar las anotaciones al enlace de este equipo';
+                        actions.append(mapButton);
                     }
                     if (mission.status !== 'draft') actions.append(missionButton('Reiniciar', mission.id, 'reset'));
                 }
-                actions.querySelectorAll('button').forEach(function (button) { button.disabled = operation.status !== 'active'; });
+                actions.querySelectorAll('button').forEach(function (button) { button.disabled = button.disabled || operation.status !== 'active'; });
                 footer.append(actions);
                 card.append(header, screen, footer);
                 list.append(card);
@@ -875,7 +920,8 @@
                     document.querySelector('[data-hq-team-heading]').hidden = false;
                 }
                 updateOperation();
-                renderScript(data.missions);
+                scriptMissions = data.missions;
+                renderScript();
                 renderMissions(data.missions);
                 renderMessages(data.messages);
                 renderTeamPlayers(data.roster || null);
@@ -917,10 +963,10 @@
             resetChannel();
             closeImport();
             closeCatalogFilters();
-            var missionForm = root.querySelector('[data-hq-form="mission"]');
-            if (missionForm) { missionForm.reset(); missionSource(missionForm, null); }
+            if (scriptTeam) scriptTeam.value = 'alpha';
             updateHeading();
-            renderScript([]);
+            scriptMissions = [];
+            renderScript();
             root.querySelector('[data-hq-missions]').replaceChildren(node('p', 'hq-empty', message || 'Selecciona un evento del calendario.'));
             root.querySelectorAll('[data-hq-needs-operation]').forEach(function (element) { element.hidden = true; });
             root.querySelector('[data-hq-settings-empty]').hidden = false;
@@ -989,6 +1035,10 @@
             if (mapSelect) mapSelect.value = event.target.value;
             await selectEvent(Number(event.target.value));
         });
+        scriptTeam?.addEventListener('change', function () {
+            closeImport();
+            renderScript();
+        });
         root.addEventListener('submit', async function (event) {
             var form = event.target.closest('[data-hq-form]');
             if (!form) return;
@@ -996,7 +1046,6 @@
             var action = form.dataset.hqForm;
             var payload = Object.fromEntries(new FormData(form));
             if (action === 'catalog_save' && missionMapDraft !== null) payload.annotations = missionMapDraft;
-            if (action === 'mission') payload.status = event.submitter?.value || 'draft';
             if (action === 'message') payload.team = channel;
             var submitButtons = form.querySelectorAll('[type="submit"]');
             submitButtons.forEach(function (button) { button.disabled = true; });
@@ -1016,8 +1065,7 @@
                     form.elements.code.value = '';
                 } else if (submittedOperation === operationId) {
                     if (action === 'mission_update') { form.hidden = true; signature = ''; }
-                    if (action === 'mission' || (action === 'message' && form.elements.body.value === payload.body)) form.reset();
-                    if (action === 'mission') missionSource(form, null);
+                    if (action === 'message' && form.elements.body.value === payload.body) form.reset();
                     if (action === 'settings') await loadOperations(operationId);
                     else await refresh();
                 }
@@ -1056,12 +1104,20 @@
                 else openCatalogDelete(button.dataset.hqCatalogId, button);
                 return;
             }
+            if (button.dataset.hqScriptSelect) {
+                var selected = scriptMissions.find(function (mission) {
+                    return Number(mission.id) === Number(button.dataset.hqScriptSelect) && mission.team === scriptTeam.value && mission.status !== 'deleted';
+                });
+                if (selected) selectScriptMission(selected);
+                return;
+            }
             if (button.dataset.hqScriptAction) {
                 var scriptAction = button.dataset.hqScriptAction;
+                if (scriptAction === 'map') { openMissionMap(button.dataset.hqScriptMission, false, button, true); return; }
                 if (scriptAction === 'remove' && !window.confirm('¿Eliminar esta misión del guion? Se conservará en el historial como eliminada.')) return;
                 button.disabled = true;
                 try {
-                    await api(scriptAction === 'remove' ? 'mission_remove' : 'mission_move', { mission_id: button.dataset.hqScriptMission, direction: scriptAction }, true);
+                    await api(scriptAction === 'remove' ? 'mission_remove' : 'mission_move', { mission_id: button.dataset.hqScriptMission, direction: scriptAction, team: scriptTeam.value }, true);
                     await refresh();
                 } catch (error) { report(error.message, true); button.disabled = false; }
                 return;
@@ -1127,9 +1183,14 @@
                     var result = await api('access', { team: button.dataset.hqAccess }, true);
                     if (selectedOperation !== operationId || !root.isConnected) return;
                     var output = root.querySelector('[data-hq-access-code]');
-                    output.textContent = result.team.toUpperCase() + ' · ' + result.code;
+                    output.textContent = result.code;
                     output.hidden = false;
                     report('Código generado. Compártelo con el enlace del equipo.');
+                } else if (button.dataset.hqStatus === 'reveal-map') {
+                    await api('mission_map_reveal', { mission_id: button.dataset.hqMission }, true);
+                    if (selectedOperation !== operationId || !root.isConnected) return;
+                    report('Mapa compartido con el enlace del equipo.');
+                    await refresh();
                 } else {
                     await api(button.dataset.hqStatus === 'ack' ? 'ack' : 'mission_status', { mission_id: button.dataset.hqMission, status: button.dataset.hqStatus }, true);
                     report('Misión actualizada.');
