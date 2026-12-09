@@ -553,7 +553,7 @@ function registro_save_submission(): array
 
     $email = registro_param('email', 'post');
     $phone = registro_param('telefono', 'post');
-    $team = registro_param('equipo', 'post');
+    $team = burnout_registration_team_name(registro_param('equipo', 'post'));
     $acceptedRules = isset($_POST['normativaAceptada']);
     $attendeeNames = registro_clean_list(is_array($_POST['attendee_name'] ?? null) ? $_POST['attendee_name'] : []);
     $attendeeDocuments = registro_clean_list(is_array($_POST['attendee_document'] ?? null) ? $_POST['attendee_document'] : []);
@@ -625,7 +625,7 @@ function registro_save_submission(): array
             'event_id' => $eventId,
             'email' => $email,
             'phone' => $phone,
-            'team_name' => $team !== '' ? $team : null,
+            'team_name' => $team,
         ]);
 
         $registrationId = (int) $pdo->lastInsertId();
@@ -653,7 +653,7 @@ function registro_save_submission(): array
             'id' => $registrationId,
             'email' => $email,
             'phone' => $phone,
-            'team' => $team,
+            'team' => $team ?? 'Sin equipo',
             'event' => $event,
             'attendees' => array_map(static function (string $name, string $document): array {
                 return [

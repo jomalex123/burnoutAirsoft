@@ -45,3 +45,28 @@ for ($i = 1; $i <= 80; $i++) {
 $assignment = burnout_hq_balance_players($groups);
 players_check(count($assignment) === count($groups) && !array_diff(array_keys($assignment), array_column($groups, 'id')), 'Todas las inscripciones conservadas en un reparto grande');
 players_check(count(array_unique($assignment)) === 2, 'El reparto grande utiliza ambos equipos');
+
+$names = ['G.A.M.O.S', ' ga,m*os ', 'Burnout Airsoft', 'BURNOUT', 'Burnout Airsoft Madrid', 'BurnoutX', '', ' .* ', 'ÁGUILAS', 'águilas'];
+$groups = [];
+foreach ($names as $index => $name) {
+    $groups[] = players_group($index + 1, ['Fusilero']) + ['name' => $name];
+}
+$assignment = burnout_hq_balance_players($groups);
+players_check(count($assignment) === count($groups), 'El reparto mantiene todas las inscripciones');
+players_check($assignment[1] === $assignment[2], 'Agrupa variantes con puntos, comas, asteriscos, espacios y mayúsculas');
+players_check($assignment[3] === $assignment[4] && $assignment[4] === $assignment[5], 'Agrupa nombres cortos y sus ampliaciones por palabras');
+players_check($assignment[9] === $assignment[10], 'Normaliza mayúsculas con tilde');
+$groupedIds = array_column(burnout_hq_balance_groups($groups), 'registration_ids');
+players_check(in_array([6], $groupedIds, true), 'Un prefijo dentro de otra palabra no agrupa nombres');
+players_check(in_array([7], $groupedIds, true) && in_array([8], $groupedIds, true), 'Las inscripciones sin nombre se equilibran por separado');
+
+$placeholders = ['.', '-', '*', ' - .* ', 'SIN EQUIPO'];
+foreach ($placeholders as $placeholder) {
+    players_check(burnout_registration_team_name($placeholder) === null, 'Identifica «' . $placeholder . '» como Sin equipo');
+    $assignment = burnout_hq_balance_players([
+        players_group(1, ['Fusilero']) + ['name' => $placeholder],
+        players_group(2, ['Fusilero']) + ['name' => $placeholder],
+    ]);
+    players_check($assignment[1] !== $assignment[2], 'Dos inscripciones sin equipo pueden quedar en bandos distintos');
+}
+players_check(burnout_registration_team_name('GAMOS-1') === 'GAMOS-1', 'Conserva el guion en un nombre real');

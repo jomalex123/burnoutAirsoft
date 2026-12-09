@@ -227,14 +227,23 @@ desde Administración, ejecuta el mismo generador con todos los asistentes de
 la partida, aunque todavía no se haya abierto en HQ.
 La inscripción y el reparto se guardan en la misma transacción.
 
-La unidad indivisible es la inscripción (`registrations.id`), no el nombre de equipo
-de contacto. `registrations.hq_team` guarda Alpha/Bravo independientemente de
-`team_name`. No cambia misiones, códigos ni canales del HQ.
+El reparto automático conserva juntas las inscripciones del mismo equipo. Para
+comparar nombres, convierte a minúsculas y quita puntos, comas, asteriscos y espacios.
+Por ejemplo, «G.A.M.O.S» y «GAMOS» forman un solo grupo. También une un nombre de
+al menos cuatro caracteres si aparece como comienzo de otro nombre y termina
+en un límite de palabra, como «Burnout» y «Burnout Airsoft». Las inscripciones sin
+nombre se equilibran individualmente. El registro identifica como «Sin equipo» las
+entradas vacías, el texto «Sin equipo» y las que solo contienen puntos, comas,
+asteriscos, guiones o espacios. Cada inscripción sin equipo puede ir a un bando
+distinto, con todos sus asistentes juntos. El resultado se guarda en `registrations.hq_team`
+y conserva el nombre escrito en `team_name`. El traslado manual sigue actuando
+sobre una inscripción completa.
 
 Puntos: Fusilero 1, Tirador Selecto 2, Francotirador 2, Apoyo 3 y Escudo 2.
 Los asistentes anteriores sin rol mantienen «Sin especificar» y cuentan 1 punto.
 El generador usa varias distribuciones deterministas y mejoras mediante movimientos
-o intercambios de grupos completos. Minimiza `4 × diferencia_puntos² +
+o intercambios de grupos completos. Prioriza mantener los grupos juntos, incluso si
+eso deja un reparto desigual. Minimiza `4 × diferencia_puntos² +
 diferencia_jugadores² + suma((peso_rol × diferencia_cantidad_rol)²)`.
 Busca un reparto aproximado; las inscripciones indivisibles pueden impedir la igualdad.
 No garantiza el óptimo matemático. Tanto el botón como una inscripción nueva pueden

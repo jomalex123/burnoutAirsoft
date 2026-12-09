@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/hq.php';
+require_once __DIR__ . '/registration_team.php';
 
 function burnout_hq_player_weights(): array
 {
@@ -26,7 +27,10 @@ function burnout_hq_team_players(int $eventId, string $team): array
     );
     $query->execute(['Sin especificar', '', $eventId, $team]);
     $players = $query->fetchAll();
-    foreach ($players as &$player) $player['id'] = (int) $player['id'];
+    foreach ($players as &$player) {
+        $player['id'] = (int) $player['id'];
+        $player['team_name'] = burnout_registration_team_name($player['team_name']) ?? '';
+    }
     unset($player);
     return ['team' => $team, 'count' => count($players), 'players' => $players];
 }
@@ -109,7 +113,7 @@ function burnout_hq_players(int $eventId): array
     foreach ($query->fetchAll() as $row) {
         $id = (int) $row['registration_id'];
         if (!isset($groups[$id])) {
-            $groups[$id] = ['id' => $id, 'name' => (string) ($row['team_name'] ?? ''), 'team' => $row['hq_team'], 'points' => 0, 'players' => []];
+            $groups[$id] = ['id' => $id, 'name' => burnout_registration_team_name($row['team_name']) ?? '', 'team' => $row['hq_team'], 'points' => 0, 'players' => []];
         }
         $role = $row['weapon_role'] ?? 'Sin especificar';
         $points = $weights[$role] ?? 1;
@@ -119,7 +123,7 @@ function burnout_hq_players(int $eventId): array
     return array_values($groups);
 }
 
-// Vector: puntos, personas y cantidades por rol. Cada inscripción es indivisible.
+// Vector: puntos, personas y cantidades por rol.
 function burnout_hq_group_vector(array $group): array
 {
     $roles = array_keys(burnout_hq_player_weights());
@@ -149,9 +153,63 @@ function burnout_hq_vector_add(array $a, array $b, int $factor): array
     return $a;
 }
 
-function burnout_hq_balance_players(array $groups): array
+function burnout_hq_balance_groups(array $registrations): array
 {
-    if (!$groups) return [];
+    $registrations = array_values($registrations);
+    $parents = array_keys($registrations);
+    $names = [];
+    $prefixes = [];
+    foreach ($registrations as $index => $registration) {
+        $name = burnout_registration_team_name($registration['name'] ?? null);
+        if ($name === null) continue;
+        $name = str_replace(['.', ',', '*'], '', $name);
+        $name = function_exists('mb_strtolower')
+            ? mb_strtolower($name, 'UTF-8')
+            : strtolower(strtr($name, ['Á' => 'á', 'É' => 'é', 'Í' => 'í', 'Ó' => 'ó', 'Ú' => 'ú', 'Ü' => 'ü', 'Ñ' => 'ñ']));
+        $words = preg_split('/[\s\p{Z}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+        if (!$words) continue;
+
+        $key = implode('', $words);
+        $parents[$index] = $names[$key] ??= $index;
+        array_pop($words);
+        $prefix = '';
+        foreach ($words as $word) {
+            $prefix .= $word;
+            if (preg_match('/^.{4}/us', $prefix) === 1) {
+                $prefixes[$index][] = $prefix;
+            }
+        }
+    }
+
+    // Un prefijo solo cuenta si también se registró como nombre completo.
+    foreach ($prefixes as $index => $candidates) {
+        foreach ($candidates as $prefix) {
+            if (!isset($names[$prefix])) continue;
+            $source = $index;
+            while ($parents[$source] !== $source) $source = $parents[$source];
+            $target = $names[$prefix];
+            while ($parents[$target] !== $target) $target = $parents[$target];
+            $parents[$source] = $target;
+        }
+    }
+
+    $groups = [];
+    foreach ($registrations as $index => $registration) {
+        $root = $index;
+        while ($parents[$root] !== $root) $root = $parents[$root];
+        $groups[$root] ??= ['id' => $registration['id'], 'players' => [], 'registration_ids' => []];
+        $groups[$root]['registration_ids'][] = $registration['id'];
+        foreach ($registration['players'] as $player) {
+            $groups[$root]['players'][] = $player;
+        }
+    }
+    return $groups;
+}
+
+function burnout_hq_balance_players(array $registrations): array
+{
+    if (!$registrations) return [];
+    $groups = burnout_hq_balance_groups($registrations);
     $vectors = array_map('burnout_hq_group_vector', $groups);
     $best = [];
     $bestScore = PHP_INT_MAX;
@@ -199,7 +257,11 @@ function burnout_hq_balance_players(array $groups): array
         $bestDifference = $nextDifference;
     }
     $assignments = [];
-    foreach ($groups as $index => $group) $assignments[$group['id']] = $best[$index] === 1 ? 'alpha' : 'bravo';
+    foreach ($groups as $index => $group) {
+        foreach ($group['registration_ids'] as $id) {
+            $assignments[$id] = $best[$index] === 1 ? 'alpha' : 'bravo';
+        }
+    }
     return $assignments;
 }
 
