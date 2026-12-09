@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/config/registration_notifications.php';
+require_once __DIR__ . '/config/registration_team.php';
 
 $adminUser = null;
 $setupError = '';
@@ -91,7 +92,7 @@ function admin_registros_read_all(): array
             'time_slot' => (string) $registration['time_slot'],
             'email' => (string) $registration['email'],
             'phone' => (string) $registration['phone'],
-            'team' => (string) ($registration['team_name'] ?? ''),
+            'team' => burnout_registration_team_name($registration['team_name']) ?? 'Sin equipo',
             'attendee_count' => (int) $registration['attendee_count'],
             'attendees' => $attendeesByRegistration[$registrationId] ?? [],
             'notification' => $notificationsByRegistration[$registrationId] ?? admin_registros_empty_notification(),

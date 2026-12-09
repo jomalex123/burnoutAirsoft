@@ -691,7 +691,9 @@
                     groups.filter(function (group) { return group.team === team; }).forEach(function (group) {
                         var button = node('button', 'hq-players-group');
                         button.type = 'button'; button.dataset.hqPlayerGroup = group.id;
-                        button.append(node('strong', '', (group.name || 'Inscripción #' + group.id) + ' · ' + group.players.length + ' jugadores'));
+                        var playerCount = group.players.length;
+                        var playerLabel = playerCount === 1 ? ' jugador' : ' jugadores';
+                        button.append(node('strong', '', (group.name || 'Sin Equipo') + ' · ' + playerCount + playerLabel));
                         group.players.forEach(function (player) {
                             button.append(node('span', '', player.name + ' · ' + player.role));
                             roles[player.role] = (roles[player.role] || 0) + 1;

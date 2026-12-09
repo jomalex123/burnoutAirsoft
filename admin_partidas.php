@@ -329,7 +329,7 @@ function burnout_admin_save_late_registration(): array
 
     $email = trim((string) ($_POST['email'] ?? ''));
     $phone = trim((string) ($_POST['telefono'] ?? ''));
-    $team = trim((string) ($_POST['equipo'] ?? ''));
+    $team = burnout_registration_team_name(trim((string) ($_POST['equipo'] ?? '')));
     $attendeeNames = burnout_admin_clean_list(is_array($_POST['attendee_name'] ?? null) ? $_POST['attendee_name'] : []);
     $attendeeDocuments = burnout_admin_clean_list(is_array($_POST['attendee_document'] ?? null) ? $_POST['attendee_document'] : []);
     $attendeeDocuments = burnout_registration_documents($attendeeDocuments);
@@ -388,7 +388,7 @@ function burnout_admin_save_late_registration(): array
             'event_id' => $eventId,
             'email' => $email,
             'phone' => $phone,
-            'team_name' => $team !== '' ? $team : null,
+            'team_name' => $team,
         ]);
 
         $registrationId = (int) $pdo->lastInsertId();
@@ -416,7 +416,7 @@ function burnout_admin_save_late_registration(): array
             'id' => $registrationId,
             'email' => $email,
             'phone' => $phone,
-            'team' => $team,
+            'team' => $team ?? 'Sin equipo',
             'event' => $event,
             'attendees' => array_map(static function (string $name, string $document): array {
                 return [
