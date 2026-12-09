@@ -76,7 +76,7 @@ function burnout_hq_set_player_role(int $operationId, string $team, array $sessi
     }
 }
 
-// Se usa dentro de la transacción de reparto, tras bloquear la operación.
+// Se usa dentro de la transacción de reparto, con el evento bloqueado.
 // Al unir equipos se conservan primero las funciones de quienes ya estaban allí.
 function burnout_hq_limit_player_roles(int $eventId, array $movedRegistrations): void
 {
@@ -203,6 +203,22 @@ function burnout_hq_balance_players(array $groups): array
     return $assignments;
 }
 
+// El llamador mantiene bloqueado el evento hasta confirmar la transacción.
+function burnout_hq_apply_player_assignments(int $eventId, array $groups, array $assignments): void
+{
+    $query = burnout_pdo()->prepare('UPDATE registrations SET hq_team = ? WHERE id = ? AND event_id = ?');
+    $movedRegistrations = [];
+    foreach ($groups as $group) {
+        if (isset($assignments[$group['id']]) && $assignments[$group['id']] !== $group['team']) {
+            $movedRegistrations[] = $group['id'];
+        }
+    }
+    foreach ($assignments as $id => $team) {
+        $query->execute([$team, $id, $eventId]);
+    }
+    burnout_hq_limit_player_roles($eventId, $movedRegistrations);
+}
+
 function burnout_hq_mutate_players(int $operationId, array $input, bool $automatic): array
 {
     $pdo = burnout_pdo();
@@ -226,13 +242,7 @@ function burnout_hq_mutate_players(int $operationId, array $input, bool $automat
             }
             $assignments = [$registrationId => $team];
         }
-        $query = $pdo->prepare('UPDATE registrations SET hq_team = ? WHERE id = ? AND event_id = ?');
-        $movedRegistrations = [];
-        foreach ($groups as $group) {
-            if (isset($assignments[$group['id']]) && $assignments[$group['id']] !== $group['team']) $movedRegistrations[] = $group['id'];
-        }
-        foreach ($assignments as $id => $team) $query->execute([$team, $id, $operation['event_id']]);
-        burnout_hq_limit_player_roles((int) $operation['event_id'], $movedRegistrations);
+        burnout_hq_apply_player_assignments((int) $operation['event_id'], $groups, $assignments);
         $groups = burnout_hq_players((int) $operation['event_id']);
         $pdo->commit();
         return $groups;

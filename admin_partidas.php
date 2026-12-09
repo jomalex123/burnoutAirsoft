@@ -6,6 +6,7 @@ require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/config/registration_notifications.php';
 require_once __DIR__ . '/config/registration_documents.php';
 require_once __DIR__ . '/config/registration_roles.php';
+require_once __DIR__ . '/config/hq_players.php';
 
 $adminUser = null;
 $setupError = '';
@@ -406,6 +407,9 @@ function burnout_admin_save_late_registration(): array
             ]);
         }
 
+        $groups = burnout_hq_players($event['id']);
+        burnout_hq_apply_player_assignments($event['id'], $groups, burnout_hq_balance_players($groups));
+
         $pdo->commit();
 
         return [
@@ -422,7 +426,9 @@ function burnout_admin_save_late_registration(): array
             }, $attendeeNames, $attendeeDocuments),
         ];
     } catch (Throwable $exception) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         throw $exception;
     }
 }
