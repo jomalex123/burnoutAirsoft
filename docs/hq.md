@@ -222,7 +222,10 @@ Dos cajas muestran Alpha y Bravo, con nombres, roles, totales de jugadores y pun
 y cantidades por rol. Se selecciona una inscripción completa y las flechas centrales
 la trasladan; en móvil las cajas se apilan y las flechas apuntan arriba/abajo.
 El botón circular regenera y guarda el reparto. El reparto se conserva al cambiar
-de partida o recargar. Las altas nuevas empiezan en Alpha.
+de partida o recargar. Cada inscripción nueva, desde el formulario público o
+desde Administración, ejecuta el mismo generador con todos los asistentes de
+la partida, aunque todavía no se haya abierto en HQ.
+La inscripción y el reparto se guardan en la misma transacción.
 
 La unidad indivisible es la inscripción (`registrations.id`), no el nombre de equipo
 de contacto. `registrations.hq_team` guarda Alpha/Bravo independientemente de
@@ -234,7 +237,8 @@ El generador usa varias distribuciones deterministas y mejoras mediante movimien
 o intercambios de grupos completos. Minimiza `4 × diferencia_puntos² +
 diferencia_jugadores² + suma((peso_rol × diferencia_cantidad_rol)²)`.
 Busca un reparto aproximado; las inscripciones indivisibles pueden impedir la igualdad.
-No garantiza el óptimo matemático. Regenerar reemplaza las asignaciones manuales.
+No garantiza el óptimo matemático. Tanto el botón como una inscripción nueva pueden
+reemplazar las asignaciones manuales.
 
 `players` es GET; `players_move` y `players_balance` son POST con CSRF y sesión admin.
 El servidor valida partida vigente, operación abierta e inscripción perteneciente a
