@@ -1,0 +1,19 @@
+.ms-main-container:has(> .hq-player-map-page) > :is(.ms-header, footer) {
+    display: none;
+}
+
+.hq-player-map-page {
+    min-height: 100vh;
+    padding: 12px 0;
+    background: #f4f4f4;
+}
+
+.hq-player-map-page .ms-section__block {
+    width: calc(100% - 24px);
+    margin-bottom: 0;
+}
+
+.hq-player-map-page [data-hq-player-map-status] {
+    color: #555;
+    text-align: center;
+}

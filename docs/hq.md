@@ -46,9 +46,10 @@ El catálogo y los mapas de otras misiones siguen reservados a administración.
 
 Migración: `database/migrations/2026_11_18_hq_mission_maps.sql`, aplicada en local
 el 18/11/2026 con copia previa. Aplicada también en PRE el 18/11/2026, con copia
-SQL gzip y verificación de integridad de las 19 tablas previas. PRO sigue pendiente.
+SQL gzip y verificación de integridad de las 19 tablas previas.
 El desbloqueo requiere `2026_11_30_hq_mission_map_reveal.sql`, aplicada en XAMPP
-local y en PRE con copia previa y verificación de los datos existentes. PRO sigue pendiente.
+local y en PRE con copia previa y verificación de los datos existentes.
+El 10/12/2026 se confirmó que ambas migraciones están instaladas en PRE y PRO.
 Comprobaciones: `node scripts/check_hq_mission_maps.js` y `scripts/check_hq.php`.
 
 Referencia funcional y técnica de `admin_hq.php`, `hq_equipo.php` y `hq_api.php`.
@@ -179,8 +180,13 @@ Ajustes contiene tres paneles fijos, sin desplegables:
    como Pendiente al final del equipo seleccionado y abre su vista previa.
    Subir y bajar cambian el orden dentro del equipo. La papelera retira del guion y
    conserva el estado Eliminada. Las nuevas entradas se crean en Gestionar Misiones.
-2. **ENLACES DE EQUIPO:** genera códigos independientes de Alpha y Bravo. Solo se
-   muestra cada código al generarlo; renovarlo revoca las sesiones anteriores del equipo.
+2. **ENLACES DE EQUIPO:** «Ver código Alpha» y «Ver código Bravo» abren el código
+   de la partida seleccionada. Los códigos generados durante la sesión de administración
+   se pueden volver a consultar en esa misma sesión. MySQL conserva solo el hash.
+   «Generar código» abre la confirmación con «Cancelar» y «Aceptar». Al aceptar,
+   el popup muestra el nuevo código y se revocan las sesiones anteriores del equipo.
+   «Mapa» abre `mapa_equipo.php` con el código que muestra el popup.
+   El botón QR muestra la misma URL en un código escaneable, generado en el navegador.
 3. **GESTIONAR MISIONES:** catálogo global, independiente de la partida seleccionada.
 
 ## Catálogo e importación
@@ -264,6 +270,15 @@ Pruebas: `php scripts/check_hq_players.php` (algoritmo sin MySQL),
 `php scripts/check_hq.php` (integración HTTP local con datos ficticios que limpia).
 
 ## Enlace de equipo
+
+Para compartir solo el mapa, usar `mapa_equipo.php#codigo=CODIGO_DEL_EQUIPO`.
+También admite `mapa_equipo.php?codigo=CODIGO_DEL_EQUIPO`. Con el fragmento
+(`#codigo=`), el código viaja al servidor en la petición POST de acceso y queda fuera
+de la URL de la petición inicial. El visor retira el código de la barra de direcciones
+y permite recargar durante la misma sesión. Usa el plano y el mapa de misión que HQ
+haya compartido con ese equipo, con pantalla completa como único control. La sesión
+del visor solo autoriza la API del mapa y se revoca al renovar el código, igual que
+el enlace completo.
 
 Compartir `hq_equipo.php` y el código del equipo. No hace falta introducir identificador
 de operación ni elegir equipo. El servidor resuelve la partida vigente y el equipo.

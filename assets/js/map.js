@@ -325,6 +325,7 @@
         var message = root.querySelector('.admin-map-load-error');
         var zoom = 1;
         function changeZoom(delta) {
+            if (!zoomIn || !zoomOut) return;
             var x = stage.offsetWidth ? (viewport.scrollLeft + viewport.clientWidth / 2) / stage.offsetWidth : .5;
             var y = stage.offsetHeight ? (viewport.scrollTop + viewport.clientHeight / 2) / stage.offsetHeight : .5;
             zoom = Math.max(1, Math.min(3, Math.round((zoom + delta) * 100) / 100));

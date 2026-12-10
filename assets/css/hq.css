@@ -125,6 +125,8 @@
   .admin-map-sidebar button span { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
 }
 .hq-access-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hq-access-view-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hq-access-qr-image { display: block; width: min(100%, 320px); height: auto; margin: 0 auto; image-rendering: pixelated; }
 .hq-access-code { display: block; margin-top: 16px; padding: 14px; background: #151515; color: #fff; font-family: Consolas, monospace; font-size: 18px; overflow-wrap: anywhere; user-select: all; }
 .hq-login { max-width: 540px; margin: 10px auto 40px; }
 .hq-team-page .hq-console { max-width: 1000px; margin: 0 auto; }
@@ -216,8 +218,8 @@
 .hq-console .hq-catalog-row-actions button:not(:disabled):hover { background: transparent; color: #df1f29; }
 .hq-catalog-row-actions svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hq-catalog-tools { display: flex; align-items: center; gap: 8px; }
-.hq-console button:is(.hq-mission-map-button, .hq-mission-audio-button) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 9px; border: 1px solid #ddd; border-radius: 0; background: #fff; color: #555; }
-.hq-mission-map-button svg, .hq-mission-audio-button svg { flex: 0 0 24px; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hq-console button:is(.hq-mission-map-button, .hq-mission-audio-button, .hq-access-qr-button) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 9px; border: 1px solid #ddd; border-radius: 0; background: #fff; color: #555; }
+:is(.hq-mission-map-button, .hq-mission-audio-button, .hq-access-qr-button) svg { flex: 0 0 24px; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hq-console button.hq-mission-audio-button.is-active { background: #df1f29; border-color: #df1f29; color: #fff; }
 .hq-team-page .hq-console button.hq-mission-audio-button { background: #151515; border-color: #fff; color: #fff; }
 .hq-team-page .hq-console button.hq-mission-audio-button.is-active,
