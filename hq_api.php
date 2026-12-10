@@ -17,8 +17,8 @@ try {
         throw new BurnoutUserException('Método no permitido.');
     }
     $input = $method === 'POST' ? $_POST : $_GET;
-    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'player_role']);
-    if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players'], true)) {
+    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'player_role']);
+    if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players', 'access_view'], true)) {
         http_response_code(405);
         throw new BurnoutUserException('Método no permitido.');
     }
@@ -28,7 +28,13 @@ try {
         throw new BurnoutUserException('La sesión ha caducado. Recarga la página.');
     }
     $id = burnout_hq_id($input, 'operation_id', true);
-    $teamView = ($input['view'] ?? '') === 'team';
+    $mapView = ($input['view'] ?? '') === 'map';
+    $teamView = $mapView || ($input['view'] ?? '') === 'team';
+    $linkKey = $mapView ? 'hq_map_link' : 'hq_link';
+    if ($mapView && !in_array($action, ['login', 'team_map'], true)) {
+        http_response_code(403);
+        throw new BurnoutUserException('Este acceso solo permite consultar el mapa.');
+    }
     $admin = $teamView ? null : burnout_current_admin();
     $result = [];
     if ($action === 'login') {
@@ -63,14 +69,15 @@ try {
         $team = $matches[0]['team'];
         $hash = $matches[0]['code_hash'];
         session_regenerate_id(true);
-        $_SESSION['hq_link'] = ['operation_id' => $id, 'team' => $team, 'version' => $hash];
+        $_SESSION[$linkKey] = ['operation_id' => $id, 'team' => $team, 'version' => $hash];
         burnout_rate_limit_clear('hq_login', $identifier);
         $result = ['team' => $team, 'operation_id' => $id];
     } elseif ($action === 'logout') {
         unset($_SESSION['hq_link']);
     } else {
-        if ($teamView && !$id) $id = (int) ($_SESSION['hq_link']['operation_id'] ?? 0);
-        $team = $admin ? null : burnout_hq_team_access($_SESSION['hq_link'] ?? [], $id);
+        $linkSession = $_SESSION[$linkKey] ?? [];
+        if ($teamView && !$id) $id = (int) ($linkSession['operation_id'] ?? 0);
+        $team = $admin ? null : burnout_hq_team_access($linkSession, $id);
         if (!$admin && !$team) {
             http_response_code(401);
             throw new BurnoutUserException('Accede de nuevo con el código de tu equipo.');
@@ -79,8 +86,8 @@ try {
             http_response_code(403);
             throw new BurnoutUserException('Esta acción corresponde a HQ.');
         }
-        $linkSession = $_SESSION['hq_link'] ?? [];
-        session_write_close();
+        $accessCodes = $_SESSION['hq_access_codes'][$admin['id'] ?? 0][$id] ?? [];
+        if ($action !== 'access') session_write_close();
         $pdo = burnout_pdo();
         if ($action === 'list') {
             $result['operations'] = burnout_hq_available_events();
@@ -209,8 +216,13 @@ try {
             $result['operation_id'] = burnout_hq_select_event($eventId);
         } elseif ($action === 'team_map') {
             if ($team === null) { http_response_code(403); throw new BurnoutUserException('Accede desde el enlace de equipo.'); }
-            burnout_hq_operation($id);
-            $result['mission_map'] = burnout_hq_team_mission_map($id, $team, true);
+            $operation = burnout_hq_operation($id);
+            if ($mapView && $operation['status'] !== 'active') {
+                http_response_code(403);
+                throw new BurnoutUserException('La partida está cerrada.');
+            }
+            $metadataOnly = $mapView && ($input['metadata'] ?? '') === '1';
+            $result['mission_map'] = burnout_hq_team_mission_map($id, $team, !$metadataOnly);
         } elseif ($action === 'state') {
             $channel = $team ?? burnout_hq_choice($input, 'channel', ['alpha', 'bravo']);
             $after = burnout_hq_id($input, 'after', true);
@@ -224,11 +236,21 @@ try {
             if ($action === 'settings') {
                 $query = $pdo->prepare('UPDATE hq_operations SET status = ? WHERE id = ?');
                 $query->execute([burnout_hq_choice($input, 'status', ['active', 'closed']), $id]);
+            } elseif ($action === 'access_view') {
+                $channel = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
+                $query = $pdo->prepare('SELECT code_hash FROM hq_access WHERE operation_id = ? AND team = ?');
+                $query->execute([$id, $channel]);
+                $hash = $query->fetchColumn();
+                $saved = $accessCodes[$channel] ?? [];
+                $result = ['code' => $hash === ($saved['hash'] ?? null) ? $saved['code'] : null, 'has_code' => $hash !== false];
             } elseif ($action === 'access') {
                 $channel = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
                 $code = strtoupper(bin2hex(random_bytes(6)));
                 $query = $pdo->prepare('INSERT INTO hq_access (operation_id, team, code_hash) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash)');
-                $query->execute([$id, $channel, password_hash($code, PASSWORD_DEFAULT)]);
+                $hash = password_hash($code, PASSWORD_DEFAULT);
+                $query->execute([$id, $channel, $hash]);
+                $_SESSION['hq_access_codes'][$admin['id']][$id][$channel] = ['code' => $code, 'hash' => $hash];
+                session_write_close();
                 $result = ['code' => $code, 'team' => $channel];
             } else {
                 if ($action === 'message') {

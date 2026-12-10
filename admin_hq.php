@@ -150,6 +150,7 @@ header('Cache-Control: no-store');
     <script type="text/javascript" src="assets/js/main.js"></script>
     <script src="assets/js/map.js"></script>
     <script type="text/javascript" src="assets/js/admin_mapainteractivo.js"></script>
+    <script src="assets/js/vendors/qrcode-generator-1.4.4.js"></script>
     <script src="assets/js/hq.js"></script>
   </body>
 </html>

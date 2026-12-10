@@ -10,6 +10,8 @@ el código de HQ. Aplicada en XAMPP local con copia verificada y conservación d
 verificada de las 20 tablas y comparación de sus datos originales.
 Aplicada en PRO el 30/11/2026 mediante `scripts/migrate_hq_pro.php --apply`, con
 copia SQL gzip verificada de las 20 tablas y conservación de sus datos originales.
+El 10/12/2026 se confirmó en PRE y PRO que la columna existe, es obligatoria y
+tiene valor predeterminado 0.
 Para inspeccionar esta migración en PRE, usar `scripts/migrate_hq_pre.php --map-reveal`.
 
 ### Mapas de misiones (18/11/2026)
@@ -17,7 +19,8 @@ Para inspeccionar esta migración en PRE, usar `scripts/migrate_hq_pre.php --map
 `migrations/2026_11_18_hq_mission_maps.sql` crea `hq_mission_maps`, con un PNG de
 anotaciones por entrada del catálogo. Es independiente de `hq_maps`, que se conserva
 por compatibilidad: el mapa general del HQ sigue trabajando en memoria.
-La migración está aplicada en local, PRE y PRO con copia previa.
+La migración está aplicada en local, PRE y PRO con copia previa. El 10/12/2026 se verificó
+en PRE y PRO la tabla, su clave primaria, su vínculo al catálogo y el tipo de las anotaciones.
 Aplicada en PRE el 18/11/2026 mediante `scripts/migrate_hq_pre.php --apply`, tras
 inspeccionar el estado y verificar una copia SQL gzip de las 19 tablas existentes.
 La comprobación posterior confirmó que su esquema y sus datos siguen intactos,

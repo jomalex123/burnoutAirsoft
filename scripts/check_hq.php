@@ -146,6 +146,13 @@ try {
     $admin = hq_session($adminId);
     $alpha = hq_session();
     $bravo = hq_session();
+    $mapAlpha = hq_session();
+    $playerMapPage = hq_page($mapAlpha, 'mapa_equipo.php');
+    hq_check($playerMapPage->query('//main//*[@data-burnout-map and @data-map-mode="readonly"]')->length === 1
+        && $playerMapPage->query('//main//button[@data-map-action="fullscreen"]')->length === 1
+        && $playerMapPage->query('//main//button | //main//canvas')->length === 1, 'Visor de jugadores con un mapa y solo el control de pantalla completa');
+    [$status] = hq_request($mapAlpha, 'team_map', ['view' => 'map']);
+    hq_check($status === 401, 'El visor exige un código válido');
     $page = hq_page($admin, 'admin_hq.php');
     hq_check($page->query('//main')->length === 1 && $page->query('//*[@data-map-panel]')->length === 5, 'Carga directa de HQ con un único main y cinco pestañas');
     hq_check($page->query('//*[@data-map-section="jugadores"]')->length === 1 && $page->query('//*[@data-hq-players-list]')->length === 2, 'Menú Jugadores con dos equipos');
@@ -210,11 +217,27 @@ try {
     [$status] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha', 'after' => ['1']]);
     hq_check($status === 422, 'Rechaza cursores mal formados');
     foreach (['alpha', 'bravo'] as $team) {
+        [$status, $before] = hq_request($admin, 'access_view', ['operation_id' => $id, 'team' => $team]);
+        hq_check($status === 200 && !$before['has_code'] && $before['code'] === null, 'Consultar no genera el código de ' . $team);
         [$status, $access] = hq_request($admin, 'access', ['operation_id' => $id, 'team' => $team], true);
+        [$status, $view] = hq_request($admin, 'access_view', ['operation_id' => $id, 'team' => $team]);
+        hq_check($status === 200 && $view['has_code'] && $view['code'] === $access['code'], 'Consulta el código vigente de ' . $team);
+        $viewer = $team === 'alpha' ? $mapAlpha : hq_session();
+        [$status, $mapLogin] = hq_request($viewer, 'login', ['view' => 'map', 'code' => $access['code']], true);
+        hq_check($status === 200 && $mapLogin['team'] === $team, 'El visor acepta el código de ' . $team);
+        [$status] = hq_request($viewer, 'team_map', ['view' => 'map']);
+        hq_check($status === 200, 'El visor consulta su mapa sin identificar la partida en la URL');
+        [$status] = hq_request($viewer, 'state', ['view' => 'map']);
+        hq_check($status === 403, 'La API del visor se limita al mapa');
+        [$status] = hq_request($viewer, 'state', ['operation_id' => $id], false, true);
+        hq_check($status === 401, 'La sesión del visor no autoriza el enlace completo');
+        if ($team === 'alpha') $mapAlpha = $viewer;
         $session = &$alpha;
         if ($team === 'bravo') { unset($session); $session = &$bravo; }
         [$status] = hq_request($session, 'login', ['operation_id' => $id, 'team' => $team, 'code' => $access['code']], true, true);
         hq_check($status === 200, 'Acceso de enlace ' . $team);
+        [$status] = hq_request($session, 'access_view', ['operation_id' => $id, 'team' => $team], false, true);
+        hq_check($status === 403, 'El enlace no puede consultar códigos');
         [$status, $codeLogin] = hq_request($session, 'login', ['code' => $access['code']], true, true);
         hq_check($status === 200 && (int) $codeLogin['operation_id'] === $id && $codeLogin['team'] === $team, 'Acceso solo con codigo identifica partida y equipo');
         [$status, $restored] = hq_request($session, 'state', ['channel' => $team], false, true);
@@ -484,6 +507,8 @@ BRIEFING,
     hq_check($status === 200, 'HQ comparte el mapa de la misión en curso');
     [$mapStatus, $teamMap] = hq_request($alpha, 'team_map', ['operation_id' => $id, 'team' => 'bravo', 'catalog_id' => $draftCatalog['catalog_id']], false, true);
     hq_check($mapStatus === 200 && $teamMap['mission_map']['mission_id'] === (int) $importedMission['id'] && $teamMap['mission_map']['annotations'] === $missionPng, 'El enlace recibe el mapa de su misión activa e ignora identificadores manipulados');
+    [$status, $playerMap] = hq_request($mapAlpha, 'team_map', ['view' => 'map']);
+    hq_check($status === 200 && $playerMap['mission_map']['annotations'] === $missionPng, 'El visor recibe el mapa compartido con su equipo');
     [$mapStatus, $teamMapState] = hq_request($alpha, 'state', ['operation_id' => $id], false, true);
     hq_check($mapStatus === 200 && $teamMapState['mission_map']['version'] === hash('sha256', base64_decode(substr($missionPng, 22))) && !array_key_exists('annotations', $teamMapState['mission_map']), 'El sondeo solo incluye identidad y versión del mapa propio');
     [$mapStatus, $otherMap] = hq_request($bravo, 'team_map', ['operation_id' => $id, 'team' => 'alpha', 'mission_id' => $importedMission['id']], false, true);
@@ -590,6 +615,8 @@ BRIEFING,
     hq_request($admin, 'access', ['operation_id' => $id, 'team' => 'alpha'], true);
     [$status] = hq_request($alpha, 'state', ['operation_id' => $id, 'channel' => 'alpha'], false, true);
     hq_check($status === 401, 'Renovar código revoca la sesión anterior');
+    [$status] = hq_request($mapAlpha, 'team_map', ['view' => 'map']);
+    hq_check($status === 401, 'Renovar código también revoca el visor');
     [$status] = hq_request($alpha, 'player_role', ['operation_id' => $id, 'player_id' => $alphaPlayer, 'tactical_role' => 'TL'], true, true);
     hq_check($status === 401, 'Una sesión revocada no modifica funciones');
     hq_request($admin, 'settings', ['operation_id' => $id, 'title' => 'No cambiar el calendario', 'operation_date' => '2000-01-01', 'status' => 'closed'], true);

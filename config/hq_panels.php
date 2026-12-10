@@ -148,9 +148,8 @@ $hqTeamView = $hqTeamView ?? false;
       <div class="hq-settings hq-settings--access" data-hq-needs-operation hidden>
         <div class="hq-card hq-settings-panel"><h3>ENLACES DE EQUIPO</h3><p>Cada código da acceso únicamente a las misiones transmitidas y al chat de ese equipo. Compártelo solo con su enlace.</p>
           <p>Acceso: <a href="hq_equipo.php" target="_blank" rel="noopener" data-hq-team-link>Pantalla de enlace</a></p>
-          <div class="hq-access-actions"><button type="button" data-hq-access="alpha">Generar código Alpha</button><button type="button" data-hq-access="bravo">Generar código Bravo</button></div>
+          <div class="hq-access-actions"><button type="button" data-hq-access="alpha">Ver código Alpha</button><button type="button" data-hq-access="bravo">Ver código Bravo</button></div>
           <p class="hq-muted">Renovar un código desconecta los accesos anteriores de ese equipo. El código nuevo solo se muestra aquí al generarlo.</p>
-          <output class="hq-access-code" data-hq-access-code aria-live="polite" hidden></output>
         </div>
       </div>
       <div class="hq-card hq-catalog hq-settings-panel" data-hq-catalog>
@@ -209,6 +208,34 @@ $hqTeamView = $hqTeamView ?? false;
           <p class="hq-muted" data-hq-import-feedback role="status"></p>
           <div class="burnout-popup__actions"><button type="submit" data-hq-import-accept disabled>IMPORTAR</button></div>
         </form>
+      </div>
+    </div>
+    <div class="burnout-popup" data-hq-access-view aria-hidden="true">
+      <div class="burnout-popup__overlay" data-hq-access-view-close></div>
+      <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hqAccessViewTitle">
+        <div class="burnout-popup__header"><h2 id="hqAccessViewTitle" data-hq-access-title>Código del equipo</h2><button class="burnout-popup__close" type="button" data-hq-access-view-close aria-label="Cerrar ventana"><span aria-hidden="true">&times;</span></button></div>
+        <div class="burnout-popup__body"><output class="hq-access-code" data-hq-access-code aria-live="polite"></output></div>
+        <div class="burnout-popup__actions burnout-popup__actions--split">
+          <button class="admin-back-link" type="button" data-hq-access-view-close>Cerrar</button>
+          <div class="hq-access-view-actions">
+            <button class="hq-mission-map-button" type="button" data-hq-access-map title="Abrir mapa del equipo" aria-label="Abrir mapa del equipo" disabled></button>
+            <button class="hq-access-qr-button" type="button" data-hq-access-qr title="Mostrar código QR del mapa" aria-label="Mostrar código QR del mapa" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM14 14h3v3h-3zM21 14v3h-2v4h2M14 20v1h2"/></svg>
+            </button>
+            <button class="admin-login-submit" type="button" data-hq-access-generate>Generar código</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="burnout-popup" data-hq-access-qr-popup aria-hidden="true">
+      <div class="burnout-popup__overlay" data-hq-access-qr-close></div>
+      <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hqAccessQrTitle">
+        <div class="burnout-popup__header"><h2 id="hqAccessQrTitle" data-hq-access-qr-title>Código QR del mapa</h2><button class="burnout-popup__close" type="button" data-hq-access-qr-close aria-label="Cerrar ventana"><span aria-hidden="true">&times;</span></button></div>
+        <div class="burnout-popup__body">
+          <img class="hq-access-qr-image" data-hq-access-qr-image alt="Código QR para abrir el mapa del equipo" hidden>
+          <p data-hq-access-qr-error role="status" hidden>No se ha podido generar el código QR.</p>
+        </div>
+        <div class="burnout-popup__actions"><button class="admin-back-link" type="button" data-hq-access-qr-close>Cerrar</button></div>
       </div>
     </div>
     <div class="burnout-popup" data-hq-access-popup aria-hidden="true">

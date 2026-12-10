@@ -128,19 +128,97 @@
             next();
         }
         var catalogDelete = root.querySelector('[data-hq-catalog-delete-popup]'), catalogDeleteId = 0, catalogDeleteOpener = null, catalogDeleting = false;
-        var accessPopup = root.querySelector('[data-hq-access-popup]'), accessResolve = null, accessOpener = null;
+        var accessPopup = root.querySelector('[data-hq-access-popup]'), accessResolve = null;
+        var accessView = root.querySelector('[data-hq-access-view]'), accessOpener = null, accessVersion = 0;
+        var accessOutput = accessView?.querySelector('[data-hq-access-code]');
+        var accessGenerate = accessView?.querySelector('[data-hq-access-generate]');
+        var accessMap = accessView?.querySelector('[data-hq-access-map]');
+        var accessQr = accessView?.querySelector('[data-hq-access-qr]');
+        var accessQrPopup = root.querySelector('[data-hq-access-qr-popup]');
+        var accessQrImage = accessQrPopup?.querySelector('[data-hq-access-qr-image]');
+        var accessCode = '';
+        function accessMapUrl() {
+            var url = new URL('mapa_equipo.php', document.baseURI);
+            url.searchParams.set('codigo', accessCode);
+            return url.href;
+        }
+        function closeAccessQr(restoreView) {
+            if (!accessQrPopup.classList.contains('is-open')) return;
+            accessQrPopup.classList.remove('is-open');
+            accessQrPopup.setAttribute('aria-hidden', 'true');
+            accessQrImage.hidden = true;
+            accessQrImage.removeAttribute('src');
+            if (restoreView) {
+                setAccessView(true);
+                accessQr.focus();
+            }
+        }
+        function setAccessView(open) {
+            accessView.classList.toggle('is-open', open);
+            accessView.setAttribute('aria-hidden', String(!open));
+            if (open) document.body.classList.add('burnout-popup-open');
+        }
+        function closeAccessView() {
+            if (!accessOpener) return;
+            var opener = accessOpener;
+            accessOpener = null;
+            accessVersion++;
+            closeAccessQr(false);
+            closeAccessConfirm(false);
+            setAccessView(false);
+            accessOutput.textContent = '';
+            accessCode = '';
+            accessMap.disabled = true;
+            accessQr.disabled = true;
+            if (!root.querySelector('.burnout-popup.is-open')) document.body.classList.remove('burnout-popup-open');
+            if (opener.isConnected) opener.focus();
+        }
+        async function openAccessView(button) {
+            accessOpener = button;
+            accessView.querySelector('[data-hq-access-title]').textContent = button.dataset.hqAccess === 'alpha' ? 'Código Alpha' : 'Código Bravo';
+            setAccessView(true);
+            accessView.querySelector('.burnout-popup__actions [data-hq-access-view-close]').focus();
+            await loadAccessCode(false);
+        }
+        async function loadAccessCode(generate) {
+            var version = ++accessVersion;
+            var team = accessOpener.dataset.hqAccess;
+            if (generate) accessView.querySelector('.burnout-popup__actions [data-hq-access-view-close]').focus();
+            accessGenerate.disabled = true;
+            accessCode = '';
+            accessMap.disabled = true;
+            accessQr.disabled = true;
+            accessOutput.textContent = generate ? 'Generando código…' : 'Consultando código…';
+            try {
+                var result = await api(generate ? 'access' : 'access_view', { team: team }, generate);
+                if (version !== accessVersion || !root.isConnected) return;
+                accessCode = result.code || '';
+                accessMap.disabled = !accessCode;
+                accessQr.disabled = !accessCode;
+                accessOutput.textContent = result.code || (result.has_code
+                    ? 'El código vigente se generó en otra sesión. Puedes generar uno nuevo.'
+                    : 'Este equipo todavía no tiene código.');
+            } catch (error) {
+                if (version === accessVersion && root.isConnected) accessOutput.textContent = error.message;
+            } finally {
+                if (version === accessVersion && root.isConnected) accessGenerate.disabled = false;
+            }
+        }
         function closeAccessConfirm(accepted) {
             if (!accessResolve) return;
             var resolve = accessResolve; accessResolve = null;
             accessPopup.classList.remove('is-open'); accessPopup.setAttribute('aria-hidden', 'true');
             if (!root.querySelector('.burnout-popup.is-open')) document.body.classList.remove('burnout-popup-open');
-            if (accessOpener && accessOpener.isConnected) accessOpener.focus();
+            if (accessOpener && root.isConnected) {
+                setAccessView(true);
+                accessGenerate.focus();
+            }
             resolve(accepted === true);
         }
-        function confirmAccess(button) {
+        function confirmAccess() {
             if (accessResolve) return Promise.resolve(false);
-            accessOpener = button;
-            accessPopup.querySelector('[data-hq-access-confirm-team]').textContent = button.dataset.hqAccess === 'alpha' ? 'Alpha' : 'Bravo';
+            accessPopup.querySelector('[data-hq-access-confirm-team]').textContent = accessOpener.dataset.hqAccess === 'alpha' ? 'Alpha' : 'Bravo';
+            setAccessView(false);
             accessPopup.classList.add('is-open'); accessPopup.setAttribute('aria-hidden', 'false');
             document.body.classList.add('burnout-popup-open');
             accessPopup.querySelector('.burnout-popup__actions [data-hq-access-close]').focus();
@@ -385,6 +463,46 @@
         }
         window.addEventListener('pagehide', stopMissionSpeech);
         if (!teamView) {
+            mapIcon(accessMap);
+            accessMap.addEventListener('click', function () {
+                if (accessCode) window.location.assign(accessMapUrl());
+            });
+            accessQr.addEventListener('click', function () {
+                if (!accessCode) return;
+                var name = accessView.querySelector('[data-hq-access-title]').textContent;
+                accessQrPopup.querySelector('[data-hq-access-qr-title]').textContent = name + ' · QR del mapa';
+                var message = accessQrPopup.querySelector('[data-hq-access-qr-error]');
+                message.hidden = true;
+                try {
+                    var qr = window.qrcode(0, 'M');
+                    qr.addData(accessMapUrl());
+                    qr.make();
+                    accessQrImage.src = qr.createDataURL(8, 32);
+                    accessQrImage.hidden = false;
+                } catch (error) {
+                    message.hidden = false;
+                }
+                setAccessView(false);
+                accessQrPopup.classList.add('is-open');
+                accessQrPopup.setAttribute('aria-hidden', 'false');
+                accessQrPopup.querySelector('.burnout-popup__actions [data-hq-access-qr-close]').focus();
+            });
+            accessQrPopup.querySelectorAll('[data-hq-access-qr-close]').forEach(function (element) {
+                element.addEventListener('click', function () { closeAccessQr(true); });
+            });
+            accessQrPopup.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAccessQr(true); return; }
+                trapPopupFocus(event, accessQrPopup);
+            });
+            accessView.querySelectorAll('[data-hq-access-view-close]').forEach(function (button) { button.addEventListener('click', closeAccessView); });
+            accessView.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAccessView(); return; }
+                trapPopupFocus(event, accessView);
+            });
+            accessGenerate.addEventListener('click', async function () {
+                var version = accessVersion;
+                if (await confirmAccess() && version === accessVersion && root.isConnected) await loadAccessCode(true);
+            });
             speechButton.addEventListener('click', function (event) { readMissionSpeech(event.currentTarget); });
             catalogEditor.querySelector('[name="briefing"]').addEventListener('input', stopMissionSpeech);
             accessPopup.querySelectorAll('[data-hq-access-close]').forEach(function (button) { button.addEventListener('click', function () { closeAccessConfirm(false); }); });
@@ -744,7 +862,7 @@
             cursor = 0;
             signature = '';
             root.querySelector('[data-hq-messages]').replaceChildren(node('p', 'hq-empty', 'Sin transmisiones. Abre el canal con un mensaje.'));
-            root.querySelector('[data-hq-access-code]')?.setAttribute('hidden', '');
+            closeAccessView();
         }
         function missionButton(label, id, status) {
             var button = node('button', '', label);
@@ -1159,12 +1277,12 @@
                 refresh();
                 return;
             }
-            if (!button.hasAttribute('data-hq-access') && !button.hasAttribute('data-hq-mission') && !button.hasAttribute('data-hq-logout')) return;
-            if (button.dataset.hqStatus === 'delete' && !window.confirm('¿Marcar esta misión como eliminada? Se conservará tachada en el historial.')) return;
             if (button.dataset.hqAccess) {
-                var accessOperation = operationId;
-                if (!await confirmAccess(button) || accessOperation !== operationId || !root.isConnected) return;
+                openAccessView(button);
+                return;
             }
+            if (!button.hasAttribute('data-hq-mission') && !button.hasAttribute('data-hq-logout')) return;
+            if (button.dataset.hqStatus === 'delete' && !window.confirm('¿Marcar esta misión como eliminada? Se conservará tachada en el historial.')) return;
             button.disabled = true;
             var selectedOperation = operationId;
             try {
@@ -1181,13 +1299,6 @@
                     document.querySelector('[data-hq-team-heading]').hidden = true;
                     renderTeamPlayers(null);
                     operationId = 0;
-                } else if (button.dataset.hqAccess) {
-                    var result = await api('access', { team: button.dataset.hqAccess }, true);
-                    if (selectedOperation !== operationId || !root.isConnected) return;
-                    var output = root.querySelector('[data-hq-access-code]');
-                    output.textContent = result.code;
-                    output.hidden = false;
-                    report('Código generado. Compártelo con el enlace del equipo.');
                 } else if (button.dataset.hqStatus === 'reveal-map') {
                     await api('mission_map_reveal', { mission_id: button.dataset.hqMission }, true);
                     if (selectedOperation !== operationId || !root.isConnected) return;
@@ -1208,7 +1319,7 @@
                 stopMissionSpeech();
                 window.removeEventListener('pagehide', stopMissionSpeech);
                 teamMapVersion++;
-                closeAccessConfirm(false);
+                closeAccessView();
                 generation++;
                 window.clearTimeout(timer);
                 document.removeEventListener('visibilitychange', visibility);

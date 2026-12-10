@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Un mismo componente para edicion y lectura. Los IDs deben ser unicos por pagina.
-function burnout_render_map(string $id, bool $editable = true): void
+function burnout_render_map(string $id, bool $editable = true, bool $zoom = true): void
 {
     if (!preg_match('/^[a-z][a-z0-9_-]*$/D', $id)) {
         throw new InvalidArgumentException('Identificador de mapa no valido.');
@@ -46,10 +46,12 @@ function burnout_render_map(string $id, bool $editable = true): void
         <div class="burnout-map-overlay" data-map-overlay aria-hidden="true"></div>
       </div>
     </div>
+    <?php if ($zoom): ?>
     <div class="admin-map-zoom" role="group" aria-label="Zoom del mapa">
       <button type="button" data-map-action="zoom-in" title="Acercar mapa" aria-label="Acercar mapa">+</button>
       <button type="button" data-map-action="zoom-out" title="Alejar mapa" aria-label="Alejar mapa" disabled>−</button>
     </div>
+    <?php endif; ?>
   </div>
 </div>
 <p class="admin-map-load-error" role="alert" hidden>No se ha podido cargar el plano del campo. Recarga la página para volver a intentarlo.</p>

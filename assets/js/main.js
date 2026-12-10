@@ -26,6 +26,7 @@
 
 function InitPage() {
     if (typeof window.initBurnoutMapsPage === 'function') { window.initBurnoutMapsPage(); }
+    if (typeof window.initMapaEquipoPage === 'function') { window.initMapaEquipoPage(); }
     if (typeof window.initAdminMapaInteractivoPage === 'function') {
         window.initAdminMapaInteractivoPage();
     }
