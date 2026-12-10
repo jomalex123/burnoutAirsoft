@@ -268,7 +268,10 @@ function burnout_hq_balance_players(array $registrations): array
 // El llamador mantiene bloqueado el evento hasta confirmar la transacción.
 function burnout_hq_apply_player_assignments(int $eventId, array $groups, array $assignments): void
 {
-    $query = burnout_pdo()->prepare('UPDATE registrations SET hq_team = ? WHERE id = ? AND event_id = ?');
+    $pdo = burnout_pdo();
+    $sql = 'UPDATE registrations SET hq_team = ? WHERE id = ? AND event_id = ?';
+    $query = $pdo->prepare($sql);
+    $retried = false;
     $movedRegistrations = [];
     foreach ($groups as $group) {
         if (isset($assignments[$group['id']]) && $assignments[$group['id']] !== $group['team']) {
@@ -276,7 +279,24 @@ function burnout_hq_apply_player_assignments(int $eventId, array $groups, array 
         }
     }
     foreach ($assignments as $id => $team) {
-        $query->execute([$team, $id, $eventId]);
+        $params = [$team, $id, $eventId];
+        try {
+            $query->execute($params);
+        } catch (PDOException $exception) {
+            if ($retried || (int) ($exception->errorInfo[1] ?? 0) !== 1615) {
+                throw $exception;
+            }
+            $retried = true;
+            // Evitar la sentencia preparada invalidada en el servidor sin cambiar el resto de consultas.
+            $previousMode = $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES);
+            $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+            try {
+                $query = $pdo->prepare($sql);
+            } finally {
+                $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, $previousMode);
+            }
+            $query->execute($params);
+        }
     }
     burnout_hq_limit_player_roles($eventId, $movedRegistrations);
 }
