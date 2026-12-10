@@ -91,8 +91,9 @@ La documentación puede estar desactualizada. Si difiere del código, contrastar
 - Inicializar `initAdminMapaInteractivoPage` antes de `initHqPage` y comprobar carga directa y parcial.
 - Solo una misión por equipo puede estar en curso: bloquear primero la operación en las mutaciones
   del guion. Las nuevas quedan Pendientes; Reiniciar limpia la recepción, sin borrar el texto.
-- Eliminar una misión asignada mantiene su fila e historial. Borrar una entrada de catálogo la
-  desactiva (`is_available = 0`), conservando las copias de las partidas. No añadir DELETE físicos.
+- Solo Gestionar guion permite borrar una misión asignada. Elimina la fila de la partida bajo
+  bloqueo de la operación. Borrar una entrada de catálogo la desactiva (`is_available = 0`),
+  conservando las copias de las partidas.
 - No enviar catálogo ni metadatos administrativos al enlace de equipo. Validar rol, equipo,
   sesión revocada, CSRF y vigencia del evento también en servidor.
 - Clasificar solo por Categoría. Importar usa 5 filas fijas; Gestionar Misiones usa 5/10/15 y

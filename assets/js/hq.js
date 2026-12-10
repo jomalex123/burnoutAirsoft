@@ -42,7 +42,7 @@
         var teamRoster = [], rolePlayer = null, roleOpener = null;
         var rolePopup = root.querySelector('[data-hq-role-popup]');
         var playerGroups = [], selectedPlayerGroup = 0, playersSignature = '', playersBusy = false, playersGeneration = 0;
-        var statusLabels = { draft: 'Pendiente', active: 'En curso', completed: 'Completada', failed: 'Fallida', deleted: 'Eliminada' };
+        var statusLabels = { draft: 'Pendiente', active: 'En curso', completed: 'Completada', failed: 'Fallida' };
         var feedback = root.querySelector('[data-hq-feedback]');
         var signal = root.querySelector('[data-hq-signal]');
         var catalog = [], catalogCategories = [], catalogGeneration = 0, importTarget = null, importOpener = null, importing = false;
@@ -128,6 +128,32 @@
             next();
         }
         var catalogDelete = root.querySelector('[data-hq-catalog-delete-popup]'), catalogDeleteId = 0, catalogDeleteOpener = null, catalogDeleting = false;
+        var scriptRemovePopup = root.querySelector('[data-hq-script-remove-popup]');
+        var scriptRemoveResolve = null, scriptRemoveOpener = null;
+        function closeScriptRemove(accepted) {
+            if (!scriptRemoveResolve) return;
+            var resolve = scriptRemoveResolve, opener = scriptRemoveOpener;
+            scriptRemoveResolve = null;
+            scriptRemoveOpener = null;
+            scriptRemovePopup.classList.remove('is-open');
+            scriptRemovePopup.setAttribute('aria-hidden', 'true');
+            if (!root.querySelector('.burnout-popup.is-open')) document.body.classList.remove('burnout-popup-open');
+            if (root.isConnected) {
+                var button = opener.isConnected ? opener : root.querySelector('[data-hq-script-action="remove"][data-hq-script-mission="' + opener.dataset.hqScriptMission + '"]');
+                (!accepted && button && !button.disabled ? button : scriptTeam).focus();
+            }
+            resolve(accepted === true);
+        }
+        function confirmScriptRemove(mission, button) {
+            if (scriptRemoveResolve) return Promise.resolve(false);
+            scriptRemoveOpener = button;
+            scriptRemovePopup.querySelector('[data-hq-script-remove-name]').textContent = mission.title;
+            scriptRemovePopup.classList.add('is-open');
+            scriptRemovePopup.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('burnout-popup-open');
+            scriptRemovePopup.querySelector('.burnout-popup__actions [data-hq-script-remove-close]').focus();
+            return new Promise(function (resolve) { scriptRemoveResolve = resolve; });
+        }
         var accessPopup = root.querySelector('[data-hq-access-popup]'), accessResolve = null;
         var accessView = root.querySelector('[data-hq-access-view]'), accessOpener = null, accessVersion = 0;
         var accessOutput = accessView?.querySelector('[data-hq-access-code]');
@@ -463,6 +489,14 @@
         }
         window.addEventListener('pagehide', stopMissionSpeech);
         if (!teamView) {
+            scriptRemovePopup.querySelectorAll('[data-hq-script-remove-close]').forEach(function (element) {
+                element.addEventListener('click', function () { closeScriptRemove(false); });
+            });
+            scriptRemovePopup.querySelector('[data-hq-script-remove-confirm]').addEventListener('click', function () { closeScriptRemove(true); });
+            scriptRemovePopup.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeScriptRemove(false); return; }
+                trapPopupFocus(event, scriptRemovePopup);
+            });
             mapIcon(accessMap);
             accessMap.addEventListener('click', function () {
                 if (accessCode) window.location.assign(accessMapUrl());
@@ -936,7 +970,7 @@
                 card.dataset.missionId = operationId + ':' + mission.id;
                 card.dataset.status = mission.status;
                 var previous = missionCards.get(card.dataset.missionId);
-                var terminal = ['completed', 'failed', 'deleted'].includes(mission.status);
+                var terminal = ['completed', 'failed'].includes(mission.status);
                 card.open = previous && previous.status === mission.status ? previous.open : !terminal;
                 card.dataset.team = mission.team;
                 var header = node('summary', 'hq-briefing-header');
@@ -958,7 +992,7 @@
                 if (!teamView) {
                     if (mission.status === 'draft') actions.append(missionButton('Iniciar', mission.id, 'active'));
                     if (mission.status === 'active') {
-                        actions.append(missionButton('Completada', mission.id, 'completed'), missionButton('Fallida', mission.id, 'failed'), missionButton('Eliminar', mission.id, 'delete'));
+                        actions.append(missionButton('Completada', mission.id, 'completed'), missionButton('Fallida', mission.id, 'failed'));
                         var revealed = Number(mission.map_revealed) === 1;
                         var mapButton = missionButton(revealed ? 'Mapa compartido' : 'Mapa', mission.id, 'reveal-map');
                         mapButton.disabled = revealed || Number(mission.map_available) !== 1;
@@ -1071,6 +1105,7 @@
             return item.title + ' · ' + item.operation_date + ' · ' + slot;
         }
         function clearOperation(message) {
+            closeScriptRemove(false);
             document.querySelector('.admin-map-page')?.hqMap?.load(0);
             operationId = 0;
             operation = undefined;
@@ -1156,6 +1191,7 @@
             await selectEvent(Number(event.target.value));
         });
         scriptTeam?.addEventListener('change', function () {
+            closeScriptRemove(false);
             closeImport();
             renderScript();
         });
@@ -1234,10 +1270,16 @@
             if (button.dataset.hqScriptAction) {
                 var scriptAction = button.dataset.hqScriptAction;
                 if (scriptAction === 'map') { openMissionMap(button.dataset.hqScriptMission, false, button, true); return; }
-                if (scriptAction === 'remove' && !window.confirm('¿Eliminar esta misión del guion? Se conservará en el historial como eliminada.')) return;
+                var scriptOperation = operationId;
+                var team = scriptTeam.value;
+                if (scriptAction === 'remove') {
+                    var mission = scriptMissions.find(function (item) { return String(item.id) === button.dataset.hqScriptMission && item.team === team; });
+                    if (!mission || !await confirmScriptRemove(mission, button)) return;
+                    if (!root.isConnected || scriptOperation !== operationId || team !== scriptTeam.value) return;
+                }
                 button.disabled = true;
                 try {
-                    await api(scriptAction === 'remove' ? 'mission_remove' : 'mission_move', { mission_id: button.dataset.hqScriptMission, direction: scriptAction, team: scriptTeam.value }, true);
+                    await api(scriptAction === 'remove' ? 'mission_remove' : 'mission_move', { mission_id: button.dataset.hqScriptMission, direction: scriptAction, team: team }, true);
                     await refresh();
                 } catch (error) { report(error.message, true); button.disabled = false; }
                 return;
@@ -1282,7 +1324,6 @@
                 return;
             }
             if (!button.hasAttribute('data-hq-mission') && !button.hasAttribute('data-hq-logout')) return;
-            if (button.dataset.hqStatus === 'delete' && !window.confirm('¿Marcar esta misión como eliminada? Se conservará tachada en el historial.')) return;
             button.disabled = true;
             var selectedOperation = operationId;
             try {
@@ -1320,6 +1361,7 @@
                 window.removeEventListener('pagehide', stopMissionSpeech);
                 teamMapVersion++;
                 closeAccessView();
+                closeScriptRemove(false);
                 generation++;
                 window.clearTimeout(timer);
                 document.removeEventListener('visibilitychange', visibility);

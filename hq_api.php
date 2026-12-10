@@ -118,7 +118,7 @@ try {
                 throw new BurnoutUserException('La misión ya no está disponible para este equipo.');
             }
             if ($action === 'mission_remove') {
-                $query = $pdo->prepare("UPDATE hq_missions SET status = 'deleted', map_revealed = 0 WHERE id = ? AND operation_id = ?");
+                $query = $pdo->prepare('DELETE FROM hq_missions WHERE id = ? AND operation_id = ?');
                 $query->execute([$missionId, $id]);
             } else {
                 $direction = burnout_hq_choice($input, 'direction', ['up', 'down']);
@@ -335,8 +335,7 @@ try {
                         $query = $pdo->prepare("UPDATE hq_missions SET acknowledged_at = COALESCE(acknowledged_at, CURRENT_TIMESTAMP) WHERE id = ? AND operation_id = ? AND team = ? AND status = 'active'");
                         $query->execute([$missionId, $id, $team]);
                     } else {
-                        $status = burnout_hq_choice($input, 'status', ['active', 'completed', 'failed', 'delete', 'reset']);
-                        $status = $status === 'delete' ? 'deleted' : $status;
+                        $status = burnout_hq_choice($input, 'status', ['active', 'completed', 'failed', 'reset']);
                         $status = $status === 'reset' ? 'draft' : $status;
                         // La operacion ya esta bloqueada antes de tocar sus misiones.
                         $query = $pdo->prepare('SELECT team, status FROM hq_missions WHERE id = ? AND operation_id = ? FOR UPDATE');
@@ -352,7 +351,7 @@ try {
                             $query->execute([$id, $mission['team']]);
                             if ($query->fetchColumn()) throw new BurnoutUserException('Este equipo ya tiene una mision en curso. Finalizala antes de iniciar otra.');
                         } elseif ($status !== 'draft' && $mission['status'] !== 'active') {
-                            throw new BurnoutUserException('Solo se puede finalizar o eliminar una mision en curso.');
+                            throw new BurnoutUserException('Solo se puede finalizar una misión en curso.');
                         }
                         $query = $pdo->prepare("UPDATE hq_missions SET status = ?, map_revealed = 0, acknowledged_at = CASE WHEN ? IN ('active', 'draft') THEN NULL ELSE acknowledged_at END WHERE id = ? AND operation_id = ?");
                         $query->execute([$status, $status, $missionId, $id]);

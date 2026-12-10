@@ -469,7 +469,7 @@ el entorno correspondiente y requiere autorización. No son pruebas rutinarias.
   Recargar o abandonar la pagina descarta los dibujos. No hay guardado en servidor.
   Pantalla completa incluye lienzo y botonera, sin cabecera ni selector.
 - Cada equipo tiene una única misión en curso. Las nuevas quedan Pendientes; Reiniciar vuelve
-  a Pendiente y borra la recepción. Eliminar conserva el historial, no ejecuta DELETE.
+  a Pendiente y borra la recepción. Solo Gestionar guion elimina la asignación de la partida.
 - Ajustes contiene GESTIONAR GUION, ENLACES DE EQUIPO y GESTIONAR MISIONES, siempre visibles.
 - El catálogo usa Categoría. Nueva misión y lápiz comparten popup; la papelera exige confirmar
   y desactiva la entrada sin modificar las misiones asignadas. Los formularios no están bajo la tabla.

@@ -155,21 +155,20 @@ Lo inicializa `initBurnoutMapsPage`, compatible con carga directa y parcial.
 ## Misiones y guion
 
 Los botones Equipo Alpha / Equipo Bravo filtran las tarjetas. El título abre y pliega
-el guion sin símbolos +/−. Al pasar a completada, fallida o eliminada, la tarjeta se
-pliega. El fondo normal es negro con separadores grises; completada usa verde, fallida
-rojo y eliminada gris con título y guion tachados.
+el guion sin símbolos +/−. Al pasar a completada o fallida, la tarjeta se pliega.
+El fondo normal es negro con separadores grises. Completada usa verde y fallida usa rojo.
 
 | Estado visible | Valor interno | Acciones de administración |
 | --- | --- | --- |
 | Pendiente | `draft` | Iniciar |
-| En curso | `active` | Completada, Fallida, Eliminar, Reiniciar |
+| En curso | `active` | Completada, Fallida, Mapa (si hay anotaciones), Reiniciar |
 | Completada | `completed` | Reiniciar |
 | Fallida | `failed` | Reiniciar |
-| Eliminada | `deleted` | Reiniciar |
 
 Solo una misión por equipo y operación puede estar en curso. Iniciar, finalizar y
 reiniciar se validan en servidor bajo bloqueo transaccional de la operación. Reiniciar
-devuelve a Pendiente y elimina la confirmación de recepción. Eliminar conserva la fila.
+devuelve a Pendiente y elimina la confirmación de recepción. Para borrar una misión
+de la partida, se usa la papelera de Gestionar guion.
 
 Ajustes contiene tres paneles fijos, sin desplegables:
 
@@ -178,8 +177,9 @@ Ajustes contiene tres paneles fijos, sin desplegables:
    Al elegir una misión de la lista, la derecha muestra su nombre, categoría del catálogo
    y guion en campos de solo lectura. Confirmar Importar añade la misión directamente
    como Pendiente al final del equipo seleccionado y abre su vista previa.
-   Subir y bajar cambian el orden dentro del equipo. La papelera retira del guion y
-   conserva el estado Eliminada. Las nuevas entradas se crean en Gestionar Misiones.
+   Subir y bajar cambian el orden dentro del equipo. La papelera borra la asignación
+   de la partida y conserva su entrada del catálogo. Las nuevas entradas se crean
+   en Gestionar Misiones.
 2. **ENLACES DE EQUIPO:** «Ver código Alpha» y «Ver código Bravo» abren el código
    de la partida seleccionada. Los códigos generados durante la sesión de administración
    se pueden volver a consultar en esa misma sesión. MySQL conserva solo el hash.

@@ -177,6 +177,14 @@ $hqTeamView = $hqTeamView ?? false;
         </form>
       </div>
     </div>
+    <div class="burnout-popup" data-hq-script-remove-popup aria-hidden="true">
+      <div class="burnout-popup__overlay" data-hq-script-remove-close></div>
+      <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hqScriptRemoveTitle" aria-describedby="hqScriptRemoveDescription">
+        <div class="burnout-popup__header"><h2 id="hqScriptRemoveTitle">Eliminar misión de la partida</h2><button class="burnout-popup__close" type="button" data-hq-script-remove-close aria-label="Cerrar ventana"><span aria-hidden="true">&times;</span></button></div>
+        <div class="burnout-popup__body"><p id="hqScriptRemoveDescription">¿Eliminar definitivamente <strong data-hq-script-remove-name></strong> de la partida?</p></div>
+        <div class="burnout-popup__actions burnout-popup__actions--split"><button class="admin-back-link" type="button" data-hq-script-remove-close>Cancelar</button><button class="admin-login-submit" type="button" data-hq-script-remove-confirm>Aceptar</button></div>
+      </div>
+    </div>
     <div class="burnout-popup hq-catalog-delete-popup" data-hq-catalog-delete-popup aria-hidden="true">
       <div class="burnout-popup__overlay" data-hq-catalog-delete-close></div>
       <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hqCatalogDeleteTitle" aria-describedby="hqCatalogDeleteDescription">

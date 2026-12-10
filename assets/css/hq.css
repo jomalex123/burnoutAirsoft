@@ -48,8 +48,6 @@
 .hq-briefing-footer { border-top: 1px solid #555; }
 .hq-briefing[data-status="completed"], .hq-briefing[data-status="completed"] > .hq-briefing-header, .hq-briefing[data-status="completed"] > .hq-briefing-footer { background: #111b18; color: #dce9df; }
 .hq-briefing[data-status="failed"], .hq-briefing[data-status="failed"] > .hq-briefing-header, .hq-briefing[data-status="failed"] > .hq-briefing-footer { background: #481b20; color: #ffe1e3; }
-.hq-briefing[data-status="deleted"], .hq-briefing[data-status="deleted"] > .hq-briefing-header, .hq-briefing[data-status="deleted"] > .hq-briefing-footer { background: #333; color: #bbb; }
-.hq-briefing[data-status="deleted"] .hq-mission-title, .hq-briefing[data-status="deleted"] .hq-briefing-text { text-decoration: line-through; color: #bbb; }
 .hq-briefing-screen { padding: 28px; background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, .09) 3px, rgba(0, 0, 0, .09) 4px); }
 .hq-briefing-screen .hq-eyebrow { color: inherit; font-family: Consolas, monospace; }
 .hq-briefing-screen h3 { color: #fff; font-size: 28px; margin: 14px 0; }

@@ -101,7 +101,7 @@ function burnout_hq_state(int $operationId, ?string $team, string $channel, int 
     } else {
         $sql .= ' FROM hq_missions m';
     }
-    $sql .= ' WHERE m.operation_id = ?';
+    $sql .= " WHERE m.operation_id = ? AND m.status <> 'deleted'";
     $params = [$operationId];
     if ($team !== null) {
         $sql .= " AND m.team = ? AND m.status <> 'draft'";

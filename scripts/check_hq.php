@@ -170,6 +170,10 @@ try {
         if ($labelId === '' || !isset($seenIds[$labelId])) throw new RuntimeException('Dialogo sin titulo accesible en HQ.');
     }
     hq_check(true, 'Los dialogos HQ referencian titulos existentes');
+    $scriptRemoveActions = $page->query('//*[@data-hq-script-remove-popup]//*[contains(@class,"burnout-popup__actions--split")]/button');
+    hq_check($scriptRemoveActions->length === 2
+        && trim($scriptRemoveActions->item(0)->textContent) === 'Cancelar'
+        && trim($scriptRemoveActions->item(1)->textContent) === 'Aceptar', 'La papelera del guion confirma con Cancelar y Aceptar en ese orden');
     hq_check($page->query('//*[@data-hq-catalog-editor-popup]//form[@data-hq-form="catalog_save"]')->length === 1 && $page->query('//*[@data-hq-catalog]//form')->length === 0, 'Editor unico dentro de su popup');
     hq_check($page->query('//*[@data-hq-catalog-browser="import"]//*[@data-hq-table-size]')->length === 0 && $page->query('//*[@data-hq-catalog-browser="manage"]//*[@data-hq-table-size]')->length === 1, 'Importar mantiene cinco filas fijas y Gestionar permite elegir');
     $page = hq_page($alpha, 'hq_equipo.php');
@@ -562,11 +566,10 @@ BRIEFING,
     [$status, $state] = hq_request($alpha, 'state', ['operation_id' => $id, 'channel' => 'alpha'], false, true);
     hq_check($state['missions'][0]['status'] === 'completed' && $state['missions'][0]['acknowledged_at'] !== null, 'HQ cierra una misión conservando la confirmación de recepción');
     $pdo->prepare("UPDATE hq_missions SET status = 'active' WHERE id = ?")->execute([$missionId]);
-    hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $missionId, 'status' => 'delete'], true);
-    $deleted = $pdo->prepare('SELECT status, title, briefing FROM hq_missions WHERE id = ?');
-    $deleted->execute([$missionId]);
-    $deletedMission = $deleted->fetch();
-    hq_check($deletedMission && $deletedMission['status'] === 'deleted' && $deletedMission['title'] !== '' && $deletedMission['briefing'] !== '', 'Eliminar conserva el titulo y guion como mision eliminada');
+    [$status] = hq_request($admin, 'mission_status', ['operation_id' => $id, 'mission_id' => $missionId, 'status' => 'delete'], true);
+    $query = $pdo->prepare('SELECT status FROM hq_missions WHERE id = ?');
+    $query->execute([$missionId]);
+    hq_check($status === 422 && $query->fetchColumn() === 'active', 'El panel Misiones no puede eliminar mediante un cambio de estado');
     [$status] = hq_request($alpha, 'mission_status', ['operation_id' => $id, 'mission_id' => $missionId, 'status' => 'reset'], true, true);
     hq_check($status === 403, 'El enlace no puede reiniciar misiones');
     foreach (['active', 'completed', 'failed', 'deleted'] as $resetFrom) {
@@ -609,9 +612,23 @@ BRIEFING,
     hq_check($status === 404, 'No se ordenan misiones ajenas al guion');
     [$status] = hq_request($admin, 'mission_remove', ['operation_id' => $id, 'mission_id' => $moveId, 'team' => 'bravo'], true);
     hq_check($status === 404, 'La papelera rechaza una misión fuera del equipo elegido');
+    $pdo->prepare("UPDATE hq_missions SET status = 'completed' WHERE id = ?")->execute([$moveId]);
+    [$status, $beforeRemoval] = hq_request($alpha, 'state', ['operation_id' => $id], false, true);
+    hq_check($status === 200 && in_array($moveId, array_map('intval', array_column($beforeRemoval['missions'], 'id')), true), 'La misión transmitida aparece antes de retirarla');
+    $query = $pdo->prepare('SELECT catalog_id FROM hq_missions WHERE id = ?');
+    $query->execute([$moveId]);
+    $removedCatalogId = $query->fetchColumn();
     [$status] = hq_request($admin, 'mission_remove', ['operation_id' => $id, 'mission_id' => $moveId, 'team' => 'alpha'], true);
-    $query = $pdo->prepare('SELECT status FROM hq_missions WHERE id = ?'); $query->execute([$moveId]);
-    hq_check($status === 200 && $query->fetchColumn() === 'deleted', 'La papelera retira una mision pendiente conservando historial');
+    $query = $pdo->prepare('SELECT COUNT(*) FROM hq_missions WHERE id = ?');
+    $query->execute([$moveId]);
+    hq_check($status === 200 && (int) $query->fetchColumn() === 0, 'La papelera elimina la fila asignada del guion');
+    $query = $pdo->prepare('SELECT COUNT(*) FROM hq_mission_catalog WHERE id = ?');
+    $query->execute([$removedCatalogId]);
+    hq_check($removedCatalogId && (int) $query->fetchColumn() === 1, 'Eliminar una asignación conserva su entrada de catálogo');
+    [$status, $adminAfterRemoval] = hq_request($admin, 'state', ['operation_id' => $id, 'channel' => 'alpha']);
+    hq_check($status === 200 && !in_array($moveId, array_map('intval', array_column($adminAfterRemoval['missions'], 'id')), true), 'Misiones de administración omite la misión retirada');
+    [$status, $teamAfterRemoval] = hq_request($alpha, 'state', ['operation_id' => $id], false, true);
+    hq_check($status === 200 && !in_array($moveId, array_map('intval', array_column($teamAfterRemoval['missions'], 'id')), true), 'El enlace de equipo omite la misión retirada');
     hq_request($admin, 'access', ['operation_id' => $id, 'team' => 'alpha'], true);
     [$status] = hq_request($alpha, 'state', ['operation_id' => $id, 'channel' => 'alpha'], false, true);
     hq_check($status === 401, 'Renovar código revoca la sesión anterior');

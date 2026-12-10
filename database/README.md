@@ -250,7 +250,8 @@ no se reasignan ni se ofrecen en el selector. Eliminar físicamente una operaci�
 borrado en cascada, por lo que la aplicación no ofrece esa acción.
 
 Las misiones nuevas se guardan como `draft` (Pendiente). Otros estados: `active`,
-`completed`, `failed` y `deleted`. Eliminar del guion conserva la fila; Reiniciar vuelve a
+`completed` y `failed`. `deleted` permanece en el esquema para filas antiguas.
+Eliminar desde Gestionar guion borra la fila asignada. Reiniciar vuelve a
 `draft` y limpia `acknowledged_at`. Solo una misión por equipo/operación puede iniciarse
 mediante la API; la regla se serializa bloqueando primero la operación, no mediante un ENUM.
 
