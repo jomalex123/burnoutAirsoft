@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/auth.php';
+require_once __DIR__ . '/config/hq_players.php';
 require_once __DIR__ . '/config/registration_notifications.php';
 require_once __DIR__ . '/config/registration_team.php';
 
@@ -208,13 +209,24 @@ function admin_registros_notification_status_label(string $status): string
 function admin_registros_delete(int $registrationId): void
 {
     $pdo = burnout_pdo();
+    $statement = $pdo->prepare('SELECT event_id FROM registrations WHERE id = ?');
+    $statement->execute([$registrationId]);
+    $eventId = $statement->fetchColumn();
+
+    if ($eventId === false) {
+        throw new BurnoutUserException('El registro seleccionado no existe.');
+    }
+
     $pdo->beginTransaction();
 
     try {
-        $statement = $pdo->prepare('SELECT id FROM registrations WHERE id = :id LIMIT 1');
-        $statement->execute(['id' => $registrationId]);
+        $event = $pdo->prepare('SELECT id FROM events WHERE id = ? FOR UPDATE');
+        $event->execute([$eventId]);
+        $lockedEventId = $event->fetchColumn();
+        $statement = $pdo->prepare('SELECT id FROM registrations WHERE id = ? AND event_id = ? FOR UPDATE');
+        $statement->execute([$registrationId, $eventId]);
 
-        if (!$statement->fetch()) {
+        if ($lockedEventId === false || $statement->fetchColumn() === false) {
             throw new BurnoutUserException('El registro seleccionado no existe.');
         }
 
@@ -224,6 +236,7 @@ function admin_registros_delete(int $registrationId): void
         $registration = $pdo->prepare('DELETE FROM registrations WHERE id = :id');
         $registration->execute(['id' => $registrationId]);
 
+        burnout_hq_rebalance_players((int) $lockedEventId);
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {

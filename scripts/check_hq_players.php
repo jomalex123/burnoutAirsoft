@@ -18,6 +18,13 @@ function players_group(int $id, array $roles): array
 }
 
 players_check(burnout_hq_balance_players([]) === [], 'Sin jugadores');
+$staff = players_group(-1, ['Apoyo']) + ['staff' => true, 'team' => 'alpha'];
+$regular = players_group(1, ['Apoyo']);
+$withoutStaff = burnout_hq_balance_players([$regular]);
+players_check(burnout_hq_balance_players([$staff]) === [], 'El reparto no mueve al staff');
+players_check(burnout_hq_balance_players([$staff, $regular]) === $withoutStaff, 'El staff de Alpha no influye en el reparto');
+$staff['team'] = 'bravo';
+players_check(burnout_hq_balance_players([$staff, $regular]) === $withoutStaff, 'El staff de Bravo no influye en el reparto');
 $single = [players_group(1, ['Tirador Selecto', 'Tirador Selecto', 'Tirador Selecto', 'Tirador Selecto', 'Fusilero'])];
 players_check(count(burnout_hq_balance_players($single)) === 1, 'Una inscripción de cinco jugadores nunca se divide');
 players_check(burnout_hq_group_vector($single[0])[0] === 9, 'Cuatro tiradores y un fusilero suman nueve puntos');

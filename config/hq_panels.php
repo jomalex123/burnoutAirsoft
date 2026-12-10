@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/map_component.php';
+require_once __DIR__ . '/registration_roles.php';
 
 // Incluido por admin_hq.php y hq_equipo.php; no se sirve directamente.
 $hqTeamView = $hqTeamView ?? false;
@@ -121,6 +122,7 @@ $hqTeamView = $hqTeamView ?? false;
           <button type="button" class="hq-players-generate" data-hq-players-balance title="Generar equipos equilibrados" aria-label="Generar equipos equilibrados por puntos y roles, sin separar inscripciones" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg></button>
           <button type="button" data-hq-players-move="bravo" title="Mover inscripción a Bravo" aria-label="Mover inscripción seleccionada al equipo Bravo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
           <button type="button" data-hq-players-move="alpha" title="Mover inscripción a Alpha" aria-label="Mover inscripción seleccionada al equipo Alpha" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+          <button type="button" data-hq-staff-open title="Añadir staff" aria-label="Añadir staff" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2m-7 12a4 4 0 0 1 8 0"/><circle cx="12" cy="11" r="2"/></svg></button>
         </div>
         <div class="hq-players-team">
           <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · 0 puntos</span></div>
@@ -129,6 +131,41 @@ $hqTeamView = $hqTeamView ?? false;
         </div>
       </div>
     </section>
+    <div class="burnout-popup" data-hq-staff-popup aria-hidden="true">
+      <div class="burnout-popup__overlay" data-hq-staff-close></div>
+      <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hq-staff-title">
+        <div class="burnout-popup__header">
+          <h2 id="hq-staff-title">Añadir staff</h2>
+          <button class="burnout-popup__close" type="button" data-hq-staff-close aria-label="Cerrar ventana"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <form class="hq-form" data-hq-staff-form>
+          <div class="burnout-popup__body hq-form">
+            <label>Nombre del jugador<input name="nombre" maxlength="180" required></label>
+            <label>Rol de arma
+              <select name="weapon_role" required>
+                <option value="">Selecciona un rol</option>
+                <?php foreach (burnout_registration_roles() as $role): ?>
+                <option><?= htmlspecialchars($role, ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <fieldset class="hq-staff-teams">
+              <legend>Equipo</legend>
+              <div class="hq-staff-team-options">
+                <button type="button" data-hq-staff-team="alpha" aria-pressed="false">EQUIPO ALPHA</button>
+                <button type="button" data-hq-staff-team="bravo" aria-pressed="false">EQUIPO BRAVO</button>
+              </div>
+            </fieldset>
+            <input type="hidden" name="team">
+            <p class="hq-feedback is-error" data-hq-staff-feedback role="alert" hidden></p>
+          </div>
+          <div class="burnout-popup__actions burnout-popup__actions--split">
+            <button type="button" class="admin-back-link" data-hq-staff-close>Cancelar</button>
+            <button type="submit" class="admin-login-submit" disabled>Añadir</button>
+          </div>
+        </form>
+      </div>
+    </div>
     <section data-map-panel="ajustes" hidden>
       <div class="hq-card hq-create hq-settings-panel" data-hq-needs-operation hidden><h3>GESTIONAR GUION</h3>
         <div class="hq-script-layout">

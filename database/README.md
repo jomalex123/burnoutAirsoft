@@ -1,5 +1,18 @@
 # Base de datos y entornos
 
+### Staff de partidas (10/12/2026)
+
+`migrations/2026_12_10_hq_staff_players.sql` crea `hq_staff_players` para guardar
+el nombre, el rol de arma y el bando del staff por evento. Aplicar antes de
+desplegar el código de HQ y de inscripciones. El evento elimina sus altas de
+staff en cascada. El staff se contabiliza en Jugadores del HQ, fuera del aforo
+de inscripciones públicas.
+Aplicada en XAMPP local con copia SQL previa verificada. Se comprobó la consulta
+de Jugadores para la operación 271.
+Aplicada en PRE y PRO el 10/12/2026, con copias SQL gzip verificadas antes del
+DDL. En cada entorno se verificaron la estructura de la tabla de staff, su vínculo
+a eventos y la integridad del esquema y los datos de las 20 tablas previas.
+
 ### Compartir mapas de misiones (30/11/2026)
 
 `migrations/2026_11_30_hq_mission_map_reveal.sql` añade `hq_missions.map_revealed`,

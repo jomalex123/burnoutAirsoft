@@ -42,6 +42,9 @@
         var teamRoster = [], rolePlayer = null, roleOpener = null;
         var rolePopup = root.querySelector('[data-hq-role-popup]');
         var playerGroups = [], selectedPlayerGroup = 0, playersSignature = '', playersBusy = false, playersGeneration = 0;
+        var staffOpener = root.querySelector('[data-hq-staff-open]');
+        var staffPopup = root.querySelector('[data-hq-staff-popup]');
+        var staffForm = staffPopup?.querySelector('[data-hq-staff-form]');
         var statusLabels = { draft: 'Pendiente', active: 'En curso', completed: 'Completada', failed: 'Fallida' };
         var feedback = root.querySelector('[data-hq-feedback]');
         var signal = root.querySelector('[data-hq-signal]');
@@ -812,6 +815,50 @@
                 trapPopupFocus(event, rolePopup);
             });
         }
+        function closeStaffPopup(restoreFocus) {
+            if (!staffPopup?.classList.contains('is-open')) return;
+            staffPopup.classList.remove('is-open');
+            staffPopup.setAttribute('aria-hidden', 'true');
+            if (!root.querySelector('.burnout-popup.is-open')) document.body.classList.remove('burnout-popup-open');
+            if (restoreFocus) staffOpener.focus();
+        }
+        function selectStaffTeam(team) {
+            staffForm.elements.team.value = team;
+            staffForm.querySelectorAll('[data-hq-staff-team]').forEach(function (button) {
+                var selected = button.dataset.hqStaffTeam === team;
+                button.classList.toggle('is-active', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
+            playerControls();
+        }
+        if (staffPopup) {
+            staffOpener.addEventListener('click', function () {
+                staffForm.reset();
+                selectStaffTeam('');
+                staffPopup.querySelector('[data-hq-staff-feedback]').hidden = true;
+                staffPopup.classList.add('is-open');
+                staffPopup.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('burnout-popup-open');
+                staffForm.elements.nombre.focus();
+            });
+            staffPopup.addEventListener('click', function (event) {
+                var team = event.target.closest('[data-hq-staff-team]');
+                if (team && !playersBusy) selectStaffTeam(team.dataset.hqStaffTeam);
+                if (event.target.closest('[data-hq-staff-close]') && !playersBusy) closeStaffPopup(true);
+            });
+            staffPopup.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!playersBusy) closeStaffPopup(true);
+                }
+                trapPopupFocus(event, staffPopup);
+            });
+            staffForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (staffForm.elements.team.value) changePlayers('staff_add', Object.fromEntries(new FormData(staffForm)));
+            });
+        }
         function playerControls() {
             if (teamView) return;
             var selected = playerGroups.find(function (group) { return group.id === selectedPlayerGroup; });
@@ -819,7 +866,11 @@
             root.querySelectorAll('[data-hq-players-move]').forEach(function (button) {
                 button.disabled = disabled || !selected || selected.team === button.dataset.hqPlayersMove;
             });
-            root.querySelector('[data-hq-players-balance]').disabled = disabled || !playerGroups.length;
+            root.querySelector('[data-hq-players-balance]').disabled = disabled || !playerGroups.some(function (group) { return !group.staff; });
+            if (staffOpener) {
+                staffOpener.disabled = disabled;
+                staffForm.querySelector('[type="submit"]').disabled = disabled || !staffForm.elements.team.value;
+            }
             root.querySelectorAll('[data-hq-player-group]').forEach(function (button) {
                 button.disabled = disabled;
                 var active = Number(button.dataset.hqPlayerGroup) === selectedPlayerGroup;
@@ -842,6 +893,7 @@
                     var count = 0, points = 0, roles = {};
                     groups.filter(function (group) { return group.team === team; }).forEach(function (group) {
                         var button = node('button', 'hq-players-group');
+                        if (group.staff) button.classList.add('hq-players-group--staff');
                         button.type = 'button'; button.dataset.hqPlayerGroup = group.id;
                         var playerCount = group.players.length;
                         var playerLabel = playerCount === 1 ? ' jugador' : ' jugadores';
@@ -869,24 +921,35 @@
             if (request !== playersGeneration || selectedOperation !== operationId || !root.isConnected || section !== 'jugadores') return;
             renderPlayers(data.groups);
         }
-        async function changePlayers(button) {
+        async function changePlayers(action, payload) {
             if (playersBusy || !operationId) return;
             var submittedOperation = operationId;
-            var registration = selectedPlayerGroup;
-            var balance = button.hasAttribute('data-hq-players-balance');
+            var addingStaff = action === 'staff_add';
+            var staffFeedback = addingStaff ? staffPopup.querySelector('[data-hq-staff-feedback]') : null;
+            if (staffFeedback) staffFeedback.hidden = true;
             var request = ++playersGeneration;
             playersBusy = true;
             window.clearTimeout(timer);
             playerControls();
             try {
-                var data = await api(balance ? 'players_balance' : 'players_move', { registration_id: registration, team: button.dataset.hqPlayersMove || '' }, true);
+                var data = await api(action, payload, true);
                 if (request !== playersGeneration || submittedOperation !== operationId || !root.isConnected) return;
                 renderPlayers(data.groups);
+                if (addingStaff) closeStaffPopup(false);
             } catch (error) {
-                if (submittedOperation === operationId && root.isConnected) report(error.message, true);
+                if (submittedOperation === operationId && root.isConnected) {
+                    if (staffFeedback) {
+                        staffFeedback.textContent = error.message;
+                        staffFeedback.hidden = false;
+                    } else report(error.message, true);
+                }
             } finally {
                 playersBusy = false;
-                if (root.isConnected) { playerControls(); schedule(); }
+                if (root.isConnected) {
+                    playerControls();
+                    if (addingStaff && submittedOperation === operationId && section === 'jugadores' && !staffPopup.classList.contains('is-open')) staffOpener.focus();
+                    schedule();
+                }
             }
         }
         function resetChannel() {
@@ -1105,6 +1168,7 @@
             return item.title + ' · ' + item.operation_date + ' · ' + slot;
         }
         function clearOperation(message) {
+            closeStaffPopup(false);
             closeScriptRemove(false);
             document.querySelector('.admin-map-page')?.hqMap?.load(0);
             operationId = 0;
@@ -1176,6 +1240,7 @@
         }
         root.addEventListener('burnout:hq-section', function (event) {
             section = event.detail;
+            if (section !== 'jugadores') closeStaffPopup(false);
             updateHeading();
             if (section === 'ajustes') loadCatalog().catch(function (error) { report(error.message, true); });
             if (section === 'mapa') { window.clearTimeout(timer); return; }
@@ -1251,8 +1316,15 @@
                 playerControls();
                 return;
             }
-            if (button.hasAttribute('data-hq-players-move') || button.hasAttribute('data-hq-players-balance')) {
-                await changePlayers(button);
+            if (button.hasAttribute('data-hq-players-balance')) {
+                await changePlayers('players_balance');
+                return;
+            }
+            if (button.hasAttribute('data-hq-players-move')) {
+                var target = { team: button.dataset.hqPlayersMove };
+                if (selectedPlayerGroup < 0) target.staff_id = -selectedPlayerGroup;
+                else target.registration_id = selectedPlayerGroup;
+                await changePlayers('players_move', target);
                 return;
             }
             if (button.dataset.hqCatalogAction) {

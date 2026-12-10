@@ -17,7 +17,7 @@ try {
         throw new BurnoutUserException('Método no permitido.');
     }
     $input = $method === 'POST' ? $_POST : $_GET;
-    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'player_role']);
+    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'staff_add', 'player_role']);
     if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players', 'access_view'], true)) {
         http_response_code(405);
         throw new BurnoutUserException('Método no permitido.');
@@ -100,8 +100,8 @@ try {
         } elseif ($action === 'players') {
             $operation = burnout_hq_operation($id);
             $result['groups'] = burnout_hq_players((int) $operation['event_id']);
-        } elseif ($action === 'players_move' || $action === 'players_balance') {
-            $result['groups'] = burnout_hq_mutate_players($id, $input, $action === 'players_balance');
+        } elseif (in_array($action, ['players_move', 'players_balance', 'staff_add'], true)) {
+            $result['groups'] = burnout_hq_mutate_players($id, $input, $action);
         } elseif ($action === 'mission_move' || $action === 'mission_remove') {
             $missionId = burnout_hq_id($input, 'mission_id');
             $pdo->beginTransaction();

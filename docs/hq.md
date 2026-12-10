@@ -228,10 +228,17 @@ Dos cajas muestran Alpha y Bravo, con nombres, roles, totales de jugadores y pun
 y cantidades por rol. Se selecciona una inscripción completa y las flechas centrales
 la trasladan; en móvil las cajas se apilan y las flechas apuntan arriba/abajo.
 El botón circular regenera y guarda el reparto. El reparto se conserva al cambiar
-de partida o recargar. Cada inscripción nueva, desde el formulario público o
-desde Administración, ejecuta el mismo generador con todos los asistentes de
-la partida, aunque todavía no se haya abierto en HQ.
-La inscripción y el reparto se guardan en la misma transacción.
+de partida o recargar. Al crear una inscripción desde el formulario público o
+Administración, o al borrarla desde Registros, se ejecuta el mismo generador con
+los asistentes que quedan en la partida, aunque todavía no se haya abierto en HQ.
+El alta o borrado y el reparto se guardan en la misma transacción.
+
+Debajo de las flechas, «Añadir staff» abre un popup con nombre, rol de arma y
+equipo Alpha o Bravo. El alta se guarda por partida. En Jugadores del HQ el staff
+aparece como «STAFF», con borde y fondo azules y selección roja. Cuenta como un
+jugador y suma los puntos y la cantidad de su rol. Las flechas permiten cambiarlo
+de bando. El reparto automático calcula el equilibrio solo con las inscripciones
+y mantiene al staff en el bando asignado.
 
 El reparto automático conserva juntas las inscripciones del mismo equipo. Para
 comparar nombres, convierte a minúsculas y quita puntos, comas, asteriscos y espacios.
@@ -252,7 +259,7 @@ o intercambios de grupos completos. Prioriza mantener los grupos juntos, incluso
 eso deja un reparto desigual. Minimiza `4 × diferencia_puntos² +
 diferencia_jugadores² + suma((peso_rol × diferencia_cantidad_rol)²)`.
 Busca un reparto aproximado; las inscripciones indivisibles pueden impedir la igualdad.
-No garantiza el óptimo matemático. Tanto el botón como una inscripción nueva pueden
+No garantiza el óptimo matemático. El botón, las altas y los borrados pueden
 reemplazar las asignaciones manuales.
 
 `players` es GET; `players_move` y `players_balance` son POST con CSRF y sesión admin.

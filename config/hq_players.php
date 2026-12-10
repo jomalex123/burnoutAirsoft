@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/hq.php';
 require_once __DIR__ . '/registration_team.php';
+require_once __DIR__ . '/registration_roles.php';
 
 function burnout_hq_player_weights(): array
 {
@@ -120,6 +121,23 @@ function burnout_hq_players(int $eventId): array
         $groups[$id]['points'] += $points;
         $groups[$id]['players'][] = ['id' => (int) $row['id'], 'name' => $row['full_name'], 'role' => $role, 'points' => $points];
     }
+    $query = burnout_pdo()->prepare(
+        'SELECT id, full_name, weapon_role, team FROM hq_staff_players WHERE event_id = ? ORDER BY id'
+    );
+    $query->execute([$eventId]);
+    foreach ($query->fetchAll() as $row) {
+        $id = -(int) $row['id'];
+        $role = $row['weapon_role'];
+        $points = $weights[$role];
+        $groups[$id] = [
+            'id' => $id,
+            'name' => 'STAFF',
+            'team' => $row['team'],
+            'staff' => true,
+            'points' => $points,
+            'players' => [['id' => $id, 'name' => $row['full_name'], 'role' => $role, 'points' => $points]],
+        ];
+    }
     return array_values($groups);
 }
 
@@ -208,6 +226,9 @@ function burnout_hq_balance_groups(array $registrations): array
 
 function burnout_hq_balance_players(array $registrations): array
 {
+    $registrations = array_filter($registrations, static function (array $group): bool {
+        return empty($group['staff']);
+    });
     if (!$registrations) return [];
     $groups = burnout_hq_balance_groups($registrations);
     $vectors = array_map('burnout_hq_group_vector', $groups);
@@ -301,7 +322,14 @@ function burnout_hq_apply_player_assignments(int $eventId, array $groups, array 
     burnout_hq_limit_player_roles($eventId, $movedRegistrations);
 }
 
-function burnout_hq_mutate_players(int $operationId, array $input, bool $automatic): array
+// El llamador mantiene bloqueado el evento hasta confirmar la transacción.
+function burnout_hq_rebalance_players(int $eventId): void
+{
+    $groups = burnout_hq_players($eventId);
+    burnout_hq_apply_player_assignments($eventId, $groups, burnout_hq_balance_players($groups));
+}
+
+function burnout_hq_mutate_players(int $operationId, array $input, string $action): array
 {
     $pdo = burnout_pdo();
     $pdo->beginTransaction();
@@ -313,19 +341,34 @@ function burnout_hq_mutate_players(int $operationId, array $input, bool $automat
         $query->execute([$operation['event_id']]);
         $query = $pdo->prepare('SELECT id FROM registrations WHERE event_id = ? ORDER BY id FOR UPDATE');
         $query->execute([$operation['event_id']]);
-        $groups = burnout_hq_players((int) $operation['event_id']);
-        if ($automatic) {
-            $assignments = burnout_hq_balance_players($groups);
-        } else {
-            $registrationId = burnout_hq_id($input, 'registration_id');
+        $eventId = (int) $operation['event_id'];
+        if ($action === 'staff_add') {
+            $name = burnout_hq_text($input, 'nombre', 180);
+            $role = burnout_hq_choice($input, 'weapon_role', burnout_registration_roles());
             $team = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
-            if (!in_array($registrationId, array_column($groups, 'id'), true)) {
-                throw new BurnoutUserException('La inscripción ya no pertenece a esta partida.');
+            $query = $pdo->prepare('INSERT INTO hq_staff_players (event_id, full_name, weapon_role, team) VALUES (?, ?, ?, ?)');
+            $query->execute([$eventId, $name, $role, $team]);
+        } elseif ($action === 'players_balance') {
+            burnout_hq_rebalance_players($eventId);
+        } else {
+            $team = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
+            if (isset($input['staff_id'])) {
+                $staffId = burnout_hq_id($input, 'staff_id');
+                $query = $pdo->prepare('UPDATE hq_staff_players SET team = ? WHERE id = ? AND event_id = ?');
+                $query->execute([$team, $staffId, $eventId]);
+                if (!$query->rowCount()) {
+                    throw new BurnoutUserException('El jugador de staff ya no está disponible para ese traslado.');
+                }
+            } else {
+                $registrationId = burnout_hq_id($input, 'registration_id');
+                $groups = burnout_hq_players($eventId);
+                if (!in_array($registrationId, array_column($groups, 'id'), true)) {
+                    throw new BurnoutUserException('La inscripción ya no pertenece a esta partida.');
+                }
+                burnout_hq_apply_player_assignments($eventId, $groups, [$registrationId => $team]);
             }
-            $assignments = [$registrationId => $team];
         }
-        burnout_hq_apply_player_assignments((int) $operation['event_id'], $groups, $assignments);
-        $groups = burnout_hq_players((int) $operation['event_id']);
+        $groups = burnout_hq_players($eventId);
         $pdo->commit();
         return $groups;
     } catch (Throwable $exception) {

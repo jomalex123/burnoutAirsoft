@@ -644,8 +644,7 @@ function registro_save_submission(): array
             ]);
         }
 
-        $groups = burnout_hq_players($event['id']);
-        burnout_hq_apply_player_assignments($event['id'], $groups, burnout_hq_balance_players($groups));
+        burnout_hq_rebalance_players($event['id']);
 
         $pdo->commit();
 
