@@ -9,14 +9,42 @@
 }
 
 .album-gallery-back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 22px;
   color: #151515;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: .2em;
+  line-height: 2;
+  text-transform: uppercase;
 }
 
 .album-gallery-back:hover,
-.album-gallery-back:focus-visible,
+.album-gallery-back:focus-visible {
+  color: #df1f29;
+}
+
+.album-gallery-back::before {
+  content: "";
+  width: 48px;
+  height: 1px;
+  background-color: #151515;
+  transition: width .3s ease, background-color .3s ease;
+}
+
+.album-gallery-back:is(:hover, :focus-visible)::before {
+  width: 75px;
+  background-color: #df1f29;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-gallery-back::before {
+    transition: none;
+  }
+}
+
 .album-gallery-meta {
   color: #df1f29;
 }
