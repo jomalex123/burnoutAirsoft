@@ -39,7 +39,7 @@ function burnout_gallery_event_tables(): void
           src TEXT NULL,
           original_name VARCHAR(255) DEFAULT NULL,
           image_mime VARCHAR(80) DEFAULT NULL,
-          image_data MEDIUMBLOB NULL,
+          image_data LONGBLOB NULL,
           image_size INT UNSIGNED NOT NULL DEFAULT 0,
           image_hash CHAR(64) DEFAULT NULL,
           created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -117,7 +117,7 @@ function burnout_gallery_ensure_event_image_storage(PDO $pdo, string $schema): v
 
     burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'original_name', 'original_name VARCHAR(255) DEFAULT NULL');
     burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'image_mime', 'image_mime VARCHAR(80) DEFAULT NULL');
-    burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'image_data', 'image_data MEDIUMBLOB NULL');
+    burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'image_data', 'image_data LONGBLOB NULL');
     burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'image_size', 'image_size INT UNSIGNED NOT NULL DEFAULT 0');
     burnout_gallery_add_column_if_missing($pdo, $schema, 'gallery_event_images', 'image_hash', 'image_hash CHAR(64) DEFAULT NULL');
 }
@@ -446,12 +446,18 @@ function burnout_gallery_event_image_add(int $galleryEventId, array|string $imag
     ]);
 }
 
+const BURNOUT_GALLERY_MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
 function burnout_gallery_store_upload(array $file): ?array
 {
     $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
 
     if ($error === UPLOAD_ERR_NO_FILE) {
         return null;
+    }
+
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        throw new BurnoutUserException('La imagen supera el límite de subida configurado en PHP.');
     }
 
     if ($error !== UPLOAD_ERR_OK) {
@@ -465,8 +471,8 @@ function burnout_gallery_store_upload(array $file): ?array
         throw new BurnoutUserException('La imagen subida no es valida.');
     }
 
-    if ($size <= 0 || $size > 8 * 1024 * 1024) {
-        throw new BurnoutUserException('La imagen debe pesar como maximo 8 MB.');
+    if ($size <= 0 || $size > BURNOUT_GALLERY_MAX_IMAGE_BYTES) {
+        throw new BurnoutUserException('La imagen debe pesar como máximo 20 MB.');
     }
 
     $finfo = finfo_open(FILEINFO_MIME_TYPE);

@@ -11,6 +11,7 @@ $message = '';
 $error = '';
 $galleryEvents = [];
 $eventOptions = [];
+$jsonUpload = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json';
 
 try {
     $adminUser = burnout_current_admin();
@@ -19,12 +20,19 @@ try {
     $setupError = 'No se ha podido validar la sesion de administracion.';
 }
 
+if ($jsonUpload && ($setupError || !$adminUser)) {
+    header('Content-Type: application/json; charset=utf-8');
+    http_response_code($setupError ? 500 : 401);
+    echo json_encode(['error' => $setupError ?: 'La sesión ha caducado. Vuelve a iniciar sesión.'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 if (!$setupError && !$adminUser) {
     header('Location: admin.php');
     exit;
 }
 
-$flash = burnout_pull_admin_flash();
+$flash = $jsonUpload ? null : burnout_pull_admin_flash();
 
 if ($flash) {
     if ($flash['type'] === 'error') {
@@ -36,11 +44,22 @@ if ($flash) {
 
 if (!$setupError && $_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
-        if (!burnout_check_csrf($_POST['csrf_token'] ?? null)) {
+        if ($jsonUpload) {
+            header('Content-Type: application/json; charset=utf-8');
+            if (!$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+                http_response_code(413);
+                throw new BurnoutUserException('La petición supera el límite de subida de PHP.');
+            }
+        }
+        if (!burnout_check_csrf(is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : null)) {
+            if ($jsonUpload) http_response_code(403);
             throw new BurnoutUserException('Sesion caducada. Recarga la pagina e intentalo de nuevo.');
         }
 
         $action = $_POST['action'] ?? '';
+        if ($jsonUpload && $action !== 'add_image') {
+            throw new BurnoutUserException('La acción de subida no es válida.');
+        }
 
         if ($action === 'add_event') {
             $eventId = filter_input(INPUT_POST, 'event_id', FILTER_VALIDATE_INT);
@@ -64,6 +83,9 @@ if (!$setupError && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $uploadedFiles = burnout_gallery_upload_files($_FILES['image_files'] ?? []);
 
+            if ($jsonUpload && count($uploadedFiles) !== 1) {
+                throw new BurnoutUserException('Envía una sola imagen por petición.');
+            }
             if (!$uploadedFiles) {
                 throw new BurnoutUserException('Selecciona al menos una imagen.');
             }
@@ -88,6 +110,10 @@ if (!$setupError && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new BurnoutUserException('No se ha podido guardar ninguna imagen.');
             }
 
+            if ($jsonUpload) {
+                echo json_encode(['saved' => $savedImages]);
+                exit;
+            }
             burnout_set_admin_flash('success', $savedImages . ($savedImages === 1 ? ' imagen anadida.' : ' imagenes anadidas.'));
         } elseif ($action === 'delete_image') {
             $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
@@ -116,7 +142,15 @@ if (!$setupError && $_SERVER['REQUEST_METHOD'] === 'POST') {
             'delete_event' => 'borrar la galería del evento',
             default => 'gestionar la galería',
         };
-        burnout_set_admin_flash('error', burnout_error_message($exception, $operation));
+        $errorMessage = burnout_error_message($exception, $operation);
+        if ($jsonUpload) {
+            if (http_response_code() < 400) {
+                http_response_code($exception instanceof BurnoutUserException ? 422 : 500);
+            }
+            echo json_encode(['error' => $errorMessage], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        burnout_set_admin_flash('error', $errorMessage);
     }
 
     header('Location: admin_gallery.php');
@@ -370,7 +404,7 @@ $csrfToken = burnout_csrf_token();
                   <h2 id="galleryImageModalTitle">Anadir imagenes</h2>
                   <button class="burnout-popup__close" type="button" data-gallery-modal-close aria-label="Cerrar ventana"><span aria-hidden="true">&#215;</span></button>
                 </div>
-                <form class="admin-gallery-form" method="post" action="admin_gallery.php" enctype="multipart/form-data">
+                <form class="admin-gallery-form" method="post" action="admin_gallery.php" enctype="multipart/form-data" data-gallery-upload>
                   <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                   <input type="hidden" name="action" value="add_image">
                   <div class="admin-login-field">
@@ -384,8 +418,10 @@ $csrfToken = burnout_csrf_token();
                   </div>
                   <div class="admin-login-field">
                     <label for="image_files">Subir imagenes</label>
-                    <input id="image_files" name="image_files[]" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif" multiple required>
+                    <input id="image_files" name="image_files[]" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif" data-gallery-max-bytes="<?= BURNOUT_GALLERY_MAX_IMAGE_BYTES ?>" multiple required>
                   </div>
+                  <p data-gallery-upload-status role="status" tabindex="-1" hidden></p>
+                  <ul data-gallery-upload-errors hidden></ul>
                   <div class="admin-gallery-modal__actions burnout-popup__actions">
                     <button class="admin-login-submit" type="submit">Guardar imagenes</button>
                   </div>

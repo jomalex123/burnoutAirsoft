@@ -13,6 +13,7 @@ El entorno local habitual del proyecto utiliza **XAMPP**: Apache y MySQL locales
 - Rol de arma obligatorio por asistente, visible en el popup de administración; total de asistentes por inscripción en la columna «N. ASISTENTES». Las inscripciones anteriores muestran «Sin especificar».
 - Control de documentos repetidos dentro de una inscripción y entre inscripciones de la misma partida, con normalización y restricción única en MySQL. Una persona puede inscribirse en otras partidas.
 - Galerías por evento con imágenes administrables.
+- La galería admite hasta 20 MB por imagen y envía las selecciones múltiples de una en una, con recuento y errores por archivo.
 - Publicaciones de Instagram en la página «Nosotros», con carga adicional y visualización en modal.
 - Administración de partidas, registros, galerías y contenido de la normativa.
 - Comunicados desde Gestionar Partidas: elegir evento, escribir asunto y mensaje y enviarlo individualmente al correo principal de cada inscripción. Los listados de Borrar evento y Enviar comunicado muestran 5 eventos por página, ordenados por fecha descendente. Solo Borrar evento muestra el aforo.

@@ -1,5 +1,18 @@
 # Base de datos y entornos
 
+### Subidas de la galería
+
+El límite de la aplicación es de 20 MB por imagen. La columna
+`gallery_event_images.image_data` debe ser `LONGBLOB`. La conversión para
+instalaciones antiguas está en `20260726_large_image_blobs.sql`. El script
+también revisa la columna de Instagram. Para convertir solamente la columna
+de la galería, aplicar su `ALTER TABLE` después de verificar una copia.
+El servidor HTTP y PHP deben admitir una petición multipart con una imagen de
+20 MB más los campos del formulario. MySQL también debe admitir el paquete
+correspondiente. El navegador envía cada foto en una petición independiente.
+En XAMPP local se aplicó la conversión de la galería a `LONGBLOB` con copia
+verificada y se comprobó una subida HTTP de 20 MB.
+
 ### Staff de partidas (10/12/2026)
 
 `migrations/2026_12_10_hq_staff_players.sql` crea `hq_staff_players` para guardar
