@@ -102,7 +102,7 @@ La documentación puede estar desactualizada. Si difiere del código, contrastar
 
 ## Referencias actuales y documentación
 
-- `galeria.html` utiliza galerías por evento a través de `gallery_items.php`, `assets/js/gallery.js` y `config/gallery.php`.
+- `galeria_eventos.html` utiliza galerías por evento a través de `gallery_items.php`, `assets/js/gallery.js` y `config/gallery.php`.
 - La administración de galerías admite subidas y almacenamiento de imágenes en base de datos. Consultar el código y las migraciones antes de modificar ese flujo.
 - La integración de Instagram está presente en `burnout.html`, con `instagram_gallery.js` y los endpoints correspondientes.
 - No asumir que `galeria_bk.html` u otros archivos citados por documentación antigua siguen existiendo.

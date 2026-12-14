@@ -24,7 +24,7 @@
 
 })(window);
 
-function InitPage() {
+function InitPage(pageUrl) {
     if (typeof window.initBurnoutMapsPage === 'function') { window.initBurnoutMapsPage(); }
     if (typeof window.initMapaEquipoPage === 'function') { window.initMapaEquipoPage(); }
     if (typeof window.initAdminMapaInteractivoPage === 'function') {
@@ -61,6 +61,9 @@ function InitPage() {
 
     if (typeof window.initGalleryPage === 'function') {
         window.initGalleryPage();
+    }
+    if (typeof window.initAlbumGalleryPage === 'function') {
+        window.initAlbumGalleryPage(pageUrl);
     }
 
     if (typeof window.initInstagramGalleryPage === 'function') {
@@ -195,11 +198,14 @@ function PageTransition() {
 
                         loadPageStyles(page).then(function() {
                             document.title = page.title || document.title;
+                            if (typeof window.destroyAlbumGalleryPage === 'function') {
+                                window.destroyAlbumGalleryPage();
+                            }
                             document.querySelector('main.ms-container').replaceWith(nextMain);
                             syncDetachedPageElements(detachedPageElements);
 
                             loadPageScripts(page, function() {
-                                InitPage();
+                                InitPage(url);
                                 window.scrollTo(0, 0);
 
                                 if (pushState) {

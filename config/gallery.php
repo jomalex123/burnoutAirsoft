@@ -311,11 +311,11 @@ function burnout_gallery_admin_events(): array
     }, $events);
 }
 
-function burnout_gallery_public_events(): array
+function burnout_gallery_public_events(?string $slug = null): array
 {
     burnout_gallery_event_tables();
 
-    $statement = burnout_pdo()->query(
+    $statement = burnout_pdo()->prepare(
         'SELECT
             ge.id,
             ge.title,
@@ -326,10 +326,11 @@ function burnout_gallery_public_events(): array
          FROM gallery_events ge
          LEFT JOIN events e ON e.id = ge.event_id
          INNER JOIN gallery_event_images gei ON gei.gallery_event_id = ge.id
-         WHERE ge.is_visible = 1
+         WHERE ge.is_visible = 1' . ($slug === null ? '' : ' AND ge.slug = ?') . '
          GROUP BY ge.id, ge.title, ge.slug, e.event_date, e.time_slot
          ORDER BY COALESCE(e.event_date, DATE(ge.created_at)) DESC, ge.id DESC'
     );
+    $statement->execute($slug === null ? [] : [$slug]);
 
     $events = $statement->fetchAll();
     $imagesByEvent = burnout_gallery_event_images_by_event(array_column($events, 'id'));

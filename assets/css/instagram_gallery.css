@@ -70,9 +70,8 @@
 }
 
 .instagram-gallery-grid {
-  display: grid;
-  gap: 2px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-width: 290px;
+  column-gap: 12px;
   margin: 0 auto;
   max-width: none;
   padding: 2px;
@@ -84,14 +83,14 @@
   border: 0;
   cursor: pointer;
   display: block;
-  margin: 0;
+  break-inside: avoid;
+  margin: 0 0 12px;
   overflow: hidden;
   padding: 0;
   width: 100%;
 }
 
 .instagram-gallery-thumb img {
-  aspect-ratio: 1;
   display: block;
   height: auto;
   object-fit: cover;
@@ -187,16 +186,59 @@
   border-color: rgba(223, 31, 41, .3);
 }
 
-.instagram-modal .modal-desc {
-  font-size: 19px;
-  padding: 18px;
+.instagram-modal {
+  padding: 0;
 }
 
-.instagram-modal .gallery-modal-close {
-  height: 24px;
-  right: 10px;
-  top: 10px;
-  width: 24px;
+.instagram-modal .modal-content {
+  background: #151515;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+
+.instagram-modal .modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.instagram-modal-media {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #111;
+}
+
+.instagram-modal-media > #instagramModalImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.instagram-modal-media :is(.gallery-modal-prev, .gallery-modal-next) {
+  top: 50%;
+}
+
+.instagram-modal-media .gallery-modal-next {
+  right: 6px;
+}
+
+.instagram-modal .gallery-modal-button:focus-visible {
+  outline: 2px solid #df1f29;
+  outline-offset: 2px;
+}
+
+.instagram-modal .modal-desc {
+  width: auto;
+  min-height: 0;
+  justify-content: flex-start;
+  font-size: 19px;
+  padding: 54px 24px 24px;
 }
 
 .instagram-modal-meta {
@@ -235,10 +277,25 @@ body.instagram-modal-open {
   }
 
   .instagram-gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-count: 2;
+    column-width: auto;
+    column-gap: 8px;
     max-width: none;
     padding: 0;
     width: 100%;
+  }
+
+  .instagram-gallery-thumb {
+    margin-bottom: 8px;
+  }
+
+  .instagram-modal .modal-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .instagram-modal .modal-desc {
+    padding: 16px;
   }
 
   .instagram-gallery-toolbar {

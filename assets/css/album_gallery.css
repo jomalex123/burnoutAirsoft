@@ -1,0 +1,39 @@
+.album-gallery-page {
+  min-height: calc(100vh - 90px);
+  background: #f4f4f4;
+  color: #151515;
+}
+
+.album-gallery-page .event-gallery-header {
+  margin-bottom: 28px;
+}
+
+.album-gallery-back {
+  display: inline-block;
+  margin-bottom: 22px;
+  color: #151515;
+  font-weight: 700;
+}
+
+.album-gallery-back:hover,
+.album-gallery-back:focus-visible,
+.album-gallery-meta {
+  color: #df1f29;
+}
+
+.album-gallery-meta {
+  margin: 0;
+  font-weight: 700;
+}
+
+.album-gallery-photos {
+  width: 100%;
+}
+
+.album-gallery-photos .ug-thumb-image {
+  opacity: 1;
+}
+
+.album-gallery-photos .ug-thumb-wrapper.ug-tile-clickable {
+  pointer-events: auto;
+}

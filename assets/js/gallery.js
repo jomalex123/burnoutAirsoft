@@ -8,6 +8,7 @@ window.initGalleryPage = function () {
   root.setAttribute('data-event-gallery-ready', 'true');
 
   var source = root.getAttribute('data-gallery-source') || 'gallery_items.php';
+  var albumLinks = root.hasAttribute('data-gallery-album-links');
   var modal = $('#modal');
   var modalImg = $('#modal-img');
   var activeImages = [];
@@ -16,6 +17,7 @@ window.initGalleryPage = function () {
   root.innerHTML = '<div class="event-gallery-empty"><span>Cargando</span><h2>Preparando galerias</h2></div>';
 
   $.getJSON(source, function (data) {
+    if (!root.isConnected) return;
     var events = Array.isArray(data) ? data : [];
 
     $(document).off('click.galleryModal');
@@ -31,12 +33,12 @@ window.initGalleryPage = function () {
       root.appendChild(createEventCard(event));
     });
 
-    bindModalControls();
+    if (!albumLinks) bindModalControls();
   }).fail(renderError);
 
   function createEventCard(event) {
     var article = document.createElement('article');
-    var button = document.createElement('button');
+    var button = document.createElement(albumLinks ? 'a' : 'button');
     var image = document.createElement('img');
     var body = document.createElement('div');
     var meta = document.createElement('span');
@@ -47,7 +49,15 @@ window.initGalleryPage = function () {
 
     article.className = 'event-gallery-card';
     button.className = 'event-gallery-card__media';
-    button.type = 'button';
+    if (albumLinks) {
+      button.href = 'galeria.html?album=' + encodeURIComponent(event.slug);
+      button.setAttribute('data-type', 'page-transition');
+    } else {
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        openAlbum(images, 0);
+      });
+    }
     button.setAttribute('aria-label', 'Abrir galeria ' + (event.title || 'del evento'));
 
     image.src = event.cover || 'images/resources/maintenance.webp';
@@ -65,9 +75,6 @@ window.initGalleryPage = function () {
     count.textContent = String(event.imageCount || images.length || 0) + ((event.imageCount || images.length) === 1 ? ' imagen' : ' imagenes');
 
     button.appendChild(image);
-    button.addEventListener('click', function () {
-      openAlbum(images, 0);
-    });
 
     body.appendChild(meta);
     body.appendChild(title);

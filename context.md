@@ -23,7 +23,7 @@ proyecto, leer este documento y contrastar los cambios con los patrones descrito
 ## Resumen rápido
 
 - Proyecto PHP/HTML/CSS/JS sin framework.
-- Páginas públicas en la raíz: `index.html`, `burnout.html`, `campo.html`, `galeria.html`,
+- Páginas públicas en la raíz: `index.html`, `burnout.html`, `campo.html`, `galeria_eventos.html`,
   `partidas.html`, `registro.html`, `normativa.html`, `privacidad.html`.
 - Endpoints/controladores PHP en la raíz: `events.php`, `gallery_items.php`, `instagram_feed.php`,
   `registro.php`, `admin.php`, `admin_partidas.php`, `admin_registros.php`, `admin_gallery.php`,
@@ -82,7 +82,7 @@ proyecto, leer este documento y contrastar los cambios con los patrones descrito
 - `assets/js/partidas.js`: calendario público que consume `events.php`.
 - `assets/js/registro.js`: validación del formulario público, modal de normativa y asistentes
   dinámicos.
-- `assets/js/gallery.js`: carga las galerías por evento desde `gallery_items.php` en `galeria.html`.
+- `assets/js/gallery.js`: carga las galerías por evento desde `gallery_items.php` en `galeria_eventos.html`.
 - `assets/js/instagram_gallery.js`: carga `instagram_feed.php` para pintar Instagram en `burnout.html`.
 - `assets/js/admin_*.js`: interacciones de administración.
 - `config/database.php`: crea un singleton PDO con `PDO::ERRMODE_EXCEPTION`, fetch assoc y prepares
@@ -179,7 +179,7 @@ Header público actual:
           </a>
         </li>
         <li class="nav-item">
-          <a href="galeria.html" data-type="page-transition">
+          <a href="galeria_eventos.html" data-type="page-transition">
             <span class="ms-btn">Galería</span>
             <span class="nav-item__label">Ver nuestros momentos</span>
           </a>
@@ -486,9 +486,10 @@ el entorno correspondiente y requiere autorización. No son pruebas rutinarias.
 
 ### Galerías por evento
 
-- `galeria.html` muestra tarjetas de galerías por evento con el header/footer y estética Burnout.
+- `galeria_eventos.html` muestra las portadas de los álbumes con el header/footer y estética Burnout.
 - `assets/js/gallery.js` carga `gallery_items.php`, que obtiene las galerías públicas mediante
-  `config/gallery.php`. Las imágenes se abren en un modal con navegación anterior/siguiente.
+  `config/gallery.php`. Cada portada enlaza a `galeria.html?album=…`, que muestra las fotos
+  del evento y el carrusel Unite Gallery.
 - `admin_gallery.php` admite subidas desde la interfaz; las imágenes se guardan en
   `gallery_event_images` y se sirven con `gallery_event_image.php`, respetando la visibilidad de
   la galería y la previsualización administrativa.
@@ -597,7 +598,7 @@ Usar estas páginas como base según el caso:
 - Nueva página con formulario público: `registro.html` + `assets/css/registro.css` + patrón servidor
   de `registro.php`.
 - Nueva pantalla de mantenimiento o landing oscura: `campo.html`.
-- Nueva galería por evento: `galeria.html` + `assets/css/gallery.css` + `assets/js/gallery.js`.
+- Galería por evento: `galeria_eventos.html`, con las portadas, y `galeria.html`, con las fotos del álbum.
 - Nueva sección conectable a Instagram: `burnout.html` + `assets/css/instagram_gallery.css` +
   `assets/js/instagram_gallery.js`.
 - Nueva página admin: `admin_gallery.php` si necesita modal/form/listado simple;

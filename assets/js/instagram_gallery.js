@@ -18,6 +18,7 @@ window.initInstagramGalleryPage = function () {
   var modalMeta = document.getElementById('instagramModalMeta');
   var items = [];
   var currentIndex = 0;
+  var modalOpener = null;
   var profileUrl = 'https://www.instagram.com/burnoutairsoft/';
   var nextCursor = '';
   var hasMore = false;
@@ -141,7 +142,7 @@ window.initInstagramGalleryPage = function () {
 
     button.appendChild(image);
     button.addEventListener('click', function () {
-      openModal(index);
+      openModal(index, button);
     });
 
     return button;
@@ -178,27 +179,37 @@ window.initInstagramGalleryPage = function () {
       }
     });
 
-    document.addEventListener('keydown', function (event) {
-      if (modal.style.display !== 'flex') {
-        return;
-      }
-
+    modal.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
+        event.preventDefault();
         closeModal();
       } else if (event.key === 'ArrowLeft') {
         showPrevImage();
       } else if (event.key === 'ArrowRight') {
         showNextImage();
+      } else if (event.key === 'Tab') {
+        var focusable = modal.querySelectorAll('button, [tabindex="0"]');
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     });
   }
 
-  function openModal(index) {
+  function openModal(index, opener) {
     renderModalImage(index);
 
     if (modal) {
+      modalOpener = opener;
       modal.style.display = 'flex';
       document.body.classList.add('instagram-modal-open');
+      modal.querySelector('[data-instagram-modal-close]').focus();
     }
   }
 
@@ -206,6 +217,8 @@ window.initInstagramGalleryPage = function () {
     if (modal) {
       modal.style.display = 'none';
       document.body.classList.remove('instagram-modal-open');
+      if (modalOpener && modalOpener.isConnected) modalOpener.focus();
+      modalOpener = null;
     }
   }
 

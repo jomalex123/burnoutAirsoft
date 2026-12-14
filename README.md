@@ -55,7 +55,8 @@ burnoutAirsoft/
 ├── partidas.html               # Calendario público
 ├── registro.html               # Interfaz de inscripción
 ├── registro.php                # Flujo dinámico y procesamiento de inscripciones
-├── galeria.html                # Galerías por evento
+├── galeria_eventos.html        # Álbumes por evento
+├── galeria.html                # Fotos del álbum seleccionado y visor Unite Gallery
 ├── normativa.html              # Normativa pública y contenido editable
 ├── privacidad.html             # Política de privacidad
 ├── admin*.php                  # Páginas de administración

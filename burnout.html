@@ -37,7 +37,7 @@
                 </a>
               </li>
               <li class="nav-item">
-                <a href="galeria.html" data-type="page-transition">
+                <a href="galeria_eventos.html" data-type="page-transition">
                   <span class="ms-btn">Galería</span>
                   <span class="nav-item__label">Ver nuestros momentos</span>
                 </a>
@@ -118,17 +118,15 @@
       </footer>
     </div>
     <div id="instagramModal" class="modal instagram-modal burnout-popup" style="display:none;">
-      <div class="modal-content burnout-popup__dialog">
-        <button class="gallery-modal-button gallery-modal-close burnout-popup__close" type="button" data-instagram-modal-close aria-label="Cerrar imagen"><span aria-hidden="true">&#215;</span></button>
-        <button class="gallery-modal-button gallery-modal-prev" type="button" data-instagram-modal-prev aria-label="Imagen anterior">
-          <img src="assets/images/gallery/lightbox-arrow-left-white.png" alt="">
-        </button>
-        <button class="gallery-modal-button gallery-modal-next" type="button" data-instagram-modal-next aria-label="Imagen siguiente">
-          <img src="assets/images/gallery/lightbox-arrow-right-white.png" alt="">
-        </button>
+      <div class="modal-content burnout-popup__dialog" role="dialog" aria-modal="true" aria-label="Publicación de Instagram">
+        <button class="gallery-modal-button gallery-modal-close" type="button" data-instagram-modal-close aria-label="Cerrar imagen"></button>
         <div class="modal-body">
-          <img id="instagramModalImg" src="" alt="">
-          <div class="modal-desc">
+          <div class="instagram-modal-media">
+            <img id="instagramModalImg" src="" alt="">
+            <button class="gallery-modal-button gallery-modal-prev" type="button" data-instagram-modal-prev aria-label="Imagen anterior"></button>
+            <button class="gallery-modal-button gallery-modal-next" type="button" data-instagram-modal-next aria-label="Imagen siguiente"></button>
+          </div>
+          <div class="modal-desc" tabindex="0" aria-label="Descripción de la publicación">
             <span id="instagramModalMeta" class="instagram-modal-meta"></span>
             <p id="instagramModalText"></p>
           </div>

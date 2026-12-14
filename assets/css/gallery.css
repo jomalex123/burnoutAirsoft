@@ -291,6 +291,45 @@
   right: 6px;
 }
 
+body:has(.album-gallery-page) .ug-lightbox :is(.ug-lightbox-arrow-left, .ug-lightbox-arrow-right, .ug-lightbox-button-close),
+.instagram-modal .gallery-modal-button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  box-sizing: border-box;
+  opacity: 1;
+  background-color: transparent;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: 100% 200%;
+}
+
+body:has(.album-gallery-page) .ug-lightbox :is(.ug-lightbox-arrow-left, .ug-lightbox-arrow-right),
+.instagram-modal :is(.gallery-modal-prev, .gallery-modal-next) {
+  width: 50px;
+  height: 55px;
+}
+
+body:has(.album-gallery-page) .ug-lightbox .ug-lightbox-arrow-left,
+.instagram-modal .gallery-modal-prev {
+  background-image: url("../images/gallery/emily/lightbox-arrow-left.png");
+}
+
+body:has(.album-gallery-page) .ug-lightbox .ug-lightbox-arrow-right,
+.instagram-modal .gallery-modal-next {
+  background-image: url("../images/gallery/emily/lightbox-arrow-right.png");
+}
+
+body:has(.album-gallery-page) .ug-lightbox .ug-lightbox-button-close,
+.instagram-modal .gallery-modal-close {
+  background-image: url("../images/gallery/emily/lightbox-icon-close.png");
+}
+
+body:has(.album-gallery-page) .ug-lightbox :is(.ug-lightbox-arrow-left, .ug-lightbox-arrow-right, .ug-lightbox-button-close):is(:hover, .ug-arrow-hover, .ug-button-hover),
+.instagram-modal .gallery-modal-button:is(:hover, :focus-visible) {
+  background-position: center bottom;
+}
+
 .gallery-maintenance-page {
   background: #151515;
   min-height: calc(100vh - 92px);

@@ -44,7 +44,7 @@ header('Cache-Control: no-store');
                 </a>
               </li>
               <li class="nav-item">
-                <a href="galeria.html" data-type="page-transition">
+                <a href="galeria_eventos.html" data-type="page-transition">
                   <span class="ms-btn">Galeria</span>
                   <span class="nav-item__label">Ver nuestros momentos</span>
                 </a>
