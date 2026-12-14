@@ -60,7 +60,9 @@ const imported = { element: browser('import'), filters: { category: 'Rescate' },
 context.renderCatalogTable(imported);
 assert.equal(imported.element.parts.count.textContent, '17 de 36 misiones');
 assert.equal(imported.element.parts.body.children[0].children.length, 3);
-assert.equal(imported.element.parts.body.children[0].children[2].children[0].dataset.hqMissionMapPreview, 1);
+const importMapButton = imported.element.parts.body.children[0].children[2].children[0];
+assert.equal(importMapButton.dataset.hqImportMissionMap, 1);
+assert.equal(importMapButton.title, 'Editar mapa');
 assert.equal(imported.element.parts.body.children[0].attributes['aria-selected'], 'true');
 assert.equal(imported.element.parts.body.children[0].tabIndex, 0);
 assert.equal(imported.element.parts.body.children[0].dataset.hqCatalogItem, 1);

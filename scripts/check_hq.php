@@ -149,8 +149,8 @@ try {
     $mapAlpha = hq_session();
     $playerMapPage = hq_page($mapAlpha, 'mapa_equipo.php');
     hq_check($playerMapPage->query('//main//*[@data-burnout-map and @data-map-mode="readonly"]')->length === 1
-        && $playerMapPage->query('//main//button[@data-map-action="fullscreen"]')->length === 1
-        && $playerMapPage->query('//main//button | //main//canvas')->length === 1, 'Visor de jugadores con un mapa y solo el control de pantalla completa');
+        && $playerMapPage->query('//main//button[@data-map-action="zoom-in" or @data-map-action="zoom-out"]')->length === 2
+        && $playerMapPage->query('//main//button | //main//canvas')->length === 2, 'Visor de jugadores con un mapa y solo los controles de zoom');
     [$status] = hq_request($mapAlpha, 'team_map', ['view' => 'map']);
     hq_check($status === 401, 'El visor exige un código válido');
     $page = hq_page($admin, 'admin_hq.php');
@@ -494,6 +494,16 @@ BRIEFING,
     hq_check($status === 200 && $preview['annotations'] === $missionPng, 'HQ puede previsualizar el mapa de una misión pendiente');
     [$status] = hq_request($alpha, 'mission_map_preview', $mapMission, false, true);
     hq_check($status === 403, 'El enlace no puede usar la previsualización administrativa');
+    $updatedPng = 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', 1600, 1131, 8, 6, 0, 0, 0)) . $chunk('IDAT', gzcompress(str_repeat("\0" . str_repeat("\xff", 1600 * 4), 1131))) . $chunk('IEND', ''));
+    $mapUpdate = $mapMission + ['annotations' => $updatedPng];
+    [$status] = hq_request($alpha, 'mission_map_save', $mapUpdate, true, true);
+    hq_check($status === 403, 'El enlace no puede guardar el mapa del guion');
+    [$status] = hq_request($admin, 'mission_map_save', $mapUpdate + ['csrf_token' => 'incorrecto'], true);
+    hq_check($status === 403, 'Guardar el mapa desde el guion requiere CSRF');
+    [$status] = hq_request($admin, 'mission_map_save', $mapUpdate, true);
+    [$previewStatus, $preview] = hq_request($admin, 'mission_map_preview', $mapMission);
+    hq_check($status === 200 && $previewStatus === 200 && $preview['annotations'] === $updatedPng, 'Gestionar guion guarda el nuevo dibujo de la misión asignada');
+    $missionPng = $updatedPng;
     [$status] = hq_request($admin, 'mission_map_reveal', $mapMission, true);
     hq_check($status === 422, 'HQ no comparte el mapa de una misión pendiente');
     hq_check($importResult['mission_id'] === (int) $importedMission['id'] && $importedMission['category'] === $catalogState['categories'][0] && $importedMission['team'] === 'alpha' && $importedMission['status'] === 'draft', 'La importación directa devuelve la misión pendiente y su categoría se muestra en el guion');

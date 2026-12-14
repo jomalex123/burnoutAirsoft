@@ -17,3 +17,31 @@
     color: #555;
     text-align: center;
 }
+
+@media (orientation: landscape) and (max-height: 600px) {
+    .ms-main-container:has(> .hq-player-map-page),
+    .hq-player-map-page {
+        min-height: 100dvh;
+    }
+
+    .hq-player-map-page {
+        padding: 0;
+    }
+
+    .hq-player-map-page .ms-section__block {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+    }
+
+    .hq-player-map-page .admin-map-canvas-wrap {
+        padding: 0;
+        border: 0;
+    }
+
+    .hq-player-map-page .admin-map-viewport {
+        height: 100vh;
+        height: 100dvh;
+        aspect-ratio: auto;
+    }
+}

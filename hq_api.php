@@ -17,7 +17,7 @@ try {
         throw new BurnoutUserException('Método no permitido.');
     }
     $input = $method === 'POST' ? $_POST : $_GET;
-    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'staff_add', 'player_role']);
+    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_save', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'staff_add', 'player_role']);
     if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players', 'access_view'], true)) {
         http_response_code(405);
         throw new BurnoutUserException('Método no permitido.');
@@ -270,6 +270,17 @@ try {
                     $body = burnout_hq_text($input, 'body', 1500);
                     $query = $pdo->prepare('INSERT INTO hq_messages (operation_id, team, sender, body) VALUES (?, ?, ?, ?)');
                     $query->execute([$id, $channel, $team ?? 'hq', $body]);
+                } elseif ($action === 'mission_map_save') {
+                    $missionId = burnout_hq_id($input, 'mission_id');
+                    $binary = burnout_hq_mission_map_png($input['annotations'] ?? null);
+                    $query = $pdo->prepare("SELECT c.id FROM hq_missions m JOIN hq_mission_catalog c ON c.id = m.catalog_id WHERE m.id = ? AND m.operation_id = ? AND m.status <> 'deleted' FOR UPDATE");
+                    $query->execute([$missionId, $id]);
+                    $catalogId = $query->fetchColumn();
+                    if ($catalogId === false) {
+                        http_response_code(404);
+                        throw new BurnoutUserException('La misión ya no tiene un mapa editable.');
+                    }
+                    burnout_hq_mission_map_store((int) $catalogId, $binary);
                 } elseif ($action === 'mission_map_reveal') {
                     $missionId = burnout_hq_id($input, 'mission_id');
                     $query = $pdo->prepare("SELECT m.status, mm.catalog_id AS map_id FROM hq_missions m LEFT JOIN hq_mission_maps mm ON mm.catalog_id = m.catalog_id WHERE m.id = ? AND m.operation_id = ? FOR UPDATE");

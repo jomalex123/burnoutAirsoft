@@ -25,7 +25,7 @@ $csrfToken = burnout_csrf_token();
         <section class="ms-section__block" aria-label="Mapa de equipo">
           <p data-hq-player-map-status role="status">Comprobando el acceso al mapa…</p>
           <div data-hq-player-map-content hidden>
-            <?php burnout_render_map('hq-player-map', false, false); ?>
+            <?php burnout_render_map('hq-player-map', editable: false, fullscreen: false); ?>
           </div>
         </section>
       </main>

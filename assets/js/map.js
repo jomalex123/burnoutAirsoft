@@ -4,7 +4,7 @@
     function createEditor(root, listen) {
         var canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
         var background = root.querySelector('.admin-map-background');
-        var tool = 'pen', drawing = false, start, snapshot, history = [], future = [], busy = false;
+        var tool = 'pan', drawing = false, start, snapshot, history = [], future = [], busy = false;
         var status = root.querySelector('[data-map-status]');
         var mapPanel = root;
         var viewport = root.querySelector('.admin-map-viewport');
@@ -354,8 +354,11 @@
             message.textContent = 'No se ha podido cargar el plano del campo. Recarga la página para volver a intentarlo.';
             message.hidden = Boolean(image.naturalWidth);
         }
-        fullscreen.disabled = !document.fullscreenEnabled || !root.requestFullscreen;
-        listen(root, 'fullscreenchange', syncFullscreen);
+        if (fullscreen) {
+            fullscreen.disabled = !document.fullscreenEnabled || !root.requestFullscreen;
+            listen(root, 'fullscreenchange', syncFullscreen);
+            syncFullscreen();
+        }
         listen(root, 'click', function (event) {
             var button = event.target.closest('[data-map-action]');
             if (!button || button.disabled) return;
@@ -365,7 +368,6 @@
         });
         listen(image, 'load', imageState); listen(image, 'error', imageState);
         if (image.complete) imageState();
-        syncFullscreen();
         var api = {
             root: root, readonly: root.dataset.mapMode !== 'edit',
             changeZoom: changeZoom,

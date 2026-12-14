@@ -27,14 +27,19 @@ vuelve al editor, conservando los campos del formulario. «Cerrar» vuelve sin g
 los cambios del dibujo. En una misión nueva, el mapa queda como borrador hasta pulsar
 «Guardar misión»; la creación de ambos datos es transaccional.
 
-La tabla de «Importar misión» incluye una columna «Mapa». Su icono abre el dibujo
-guardado en modo lectura, con zoom y pantalla completa. Una misión sin anotaciones
-muestra el plano vacío. El cierre devuelve a la tabla, conservando filtros y selección.
+La tabla de «Importar misión» incluye una columna «Mapa». Su icono abre el editor
+del mapa de la entrada del catálogo. «Guardar mapa» actualiza las anotaciones de
+esa misión desde el propio popup. Una misión sin anotaciones muestra el plano
+vacío. Al cerrar o guardar se vuelve a la tabla, conservando filtros y selección.
 En «Gestionar guion», el mismo icono aparece entre las flechas de orden y la
-papelera. Abre el mapa de la misión asignada en modo lectura.
+papelera. En una partida abierta, permite editar las anotaciones de una misión
+vinculada al catálogo y guardarlas con «Guardar mapa». La partida cerrada y las
+misiones sin vínculo al catálogo permiten consultar el plano.
 
 Los PNG se guardan en `hq_mission_maps`, asociados por `catalog_id`. Los endpoints
-`catalog_map` (GET) y `catalog_map_save` (POST con CSRF) requieren administrador.
+`catalog_map` (GET), `catalog_map_save` y `mission_map_save` (POST con CSRF)
+requieren administrador. Guardar desde el guion actualiza el mapa compartido por
+las asignaciones que usan esa misma entrada del catálogo.
 El tamaño del canvas es 1600 × 1131 y el límite del dato recibido es 4 MB.
 La consulta del catálogo no incluye las imágenes; se recuperan al abrir el popup.
 Estos mapas no cambian el mapa temporal de la partida. El enlace empieza con el plano
@@ -107,7 +112,7 @@ sin canvas de dibujo, controles de edición ni sus ventanas.
 idempotente; al retirar la página se eliminan listeners y anotaciones temporales.
 Zoom, pantalla completa, capas y errores usan el mismo código en ambos modos.
 La barra de herramientas está visible en el editor. El visor de solo lectura,
-incluidas las vistas previas de importación y del enlace, solo muestra los controles sobre el mapa.
+incluido el mapa del enlace HQ, solo muestra los controles sobre el mapa.
 En ambos modos, el botón de pantalla completa está en la esquina superior derecha
 y el zoom en la inferior derecha, con margen respecto al plano.
 
@@ -132,7 +137,8 @@ y `node scripts/check_hq_team_map.js`.
   editor para funcionar también en pantalla completa, fuera del scroll de la barra.
   Los rellenos forman parte de la misma imagen temporal y del historial existente.
 - Deshacer y rehacer guardan hasta 15 cambios durante la sesión del mapa seleccionado.
-- Limpiar borra anotaciones, nunca el plano. La mano permite desplazar el mapa ampliado.
+- «Mover mapa» es la herramienta inicial y permite desplazar el plano ampliado.
+- Limpiar borra las anotaciones del plano.
 - Limpiar abre el popup compartido con Aceptar y Cancelar, sin confirmación nativa
   del navegador. Solo Aceptar borra, conservando Deshacer/Rehacer. El foco inicial
   va a Cancelar; admite Tab, Escape y retorno al botón de limpiar. El popup está
@@ -283,7 +289,7 @@ También admite `mapa_equipo.php?codigo=CODIGO_DEL_EQUIPO`. Con el fragmento
 (`#codigo=`), el código viaja al servidor en la petición POST de acceso y queda fuera
 de la URL de la petición inicial. El visor retira el código de la barra de direcciones
 y permite recargar durante la misma sesión. Usa el plano y el mapa de misión que HQ
-haya compartido con ese equipo, con pantalla completa como único control. La sesión
+haya compartido con ese equipo y permite acercar y alejar el plano. La sesión
 del visor solo autoriza la API del mapa y se revoca al renovar el código, igual que
 el enlace completo.
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Un mismo componente para edicion y lectura. Los IDs deben ser unicos por pagina.
-function burnout_render_map(string $id, bool $editable = true, bool $zoom = true): void
+function burnout_render_map(string $id, bool $editable = true, bool $zoom = true, bool $fullscreen = true): void
 {
     if (!preg_match('/^[a-z][a-z0-9_-]*$/D', $id)) {
         throw new InvalidArgumentException('Identificador de mapa no valido.');
@@ -13,8 +13,8 @@ function burnout_render_map(string $id, bool $editable = true, bool $zoom = true
 <div class="burnout-map<?= $editable ? '' : ' burnout-map--readonly' ?>" id="<?= $escapedId ?>" data-burnout-map data-map-mode="<?= $editable ? 'edit' : 'readonly' ?>">
 <?php if ($editable): ?>
 <div class="admin-map-toolbar" role="group" aria-label="Herramientas de edición">
-  <button type="button" data-map-tool="pan" title="Mover mapa" aria-label="Mover mapa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-2 7-6 7h-2c-2 0-3-1-4-3l-4-6a1.5 1.5 0 0 1 2-2Z"/></svg></button>
-  <button type="button" data-map-tool="pen" title="Lápiz" aria-label="Lápiz" aria-pressed="true" class="is-active"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg></button>
+  <button type="button" data-map-tool="pan" title="Mover mapa" aria-label="Mover mapa" aria-pressed="true" class="is-active"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-2 7-6 7h-2c-2 0-3-1-4-3l-4-6a1.5 1.5 0 0 1 2-2Z"/></svg></button>
+  <button type="button" data-map-tool="pen" title="Lápiz" aria-label="Lápiz" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/></svg></button>
   <button type="button" data-map-tool="line" title="Línea" aria-label="Línea" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 20 16-16"/><circle cx="4" cy="20" r="1"/><circle cx="20" cy="4" r="1"/></svg></button>
   <button type="button" data-map-tool="arrow" title="Flecha" aria-label="Flecha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20 20 4M8 4h12v12"/></svg></button>
   <button type="button" data-map-tool="rectangle" title="Rectángulo" aria-label="Rectángulo" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="1"/></svg></button>
@@ -36,12 +36,14 @@ function burnout_render_map(string $id, bool $editable = true, bool $zoom = true
 <?php endif; ?>
 <div class="admin-map-canvas-wrap">
   <div class="admin-map-view">
+    <?php if ($fullscreen): ?>
     <button type="button" class="admin-map-fullscreen-button" data-map-action="fullscreen" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path data-map-fullscreen-icon d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg></button>
+    <?php endif; ?>
     <div class="admin-map-viewport" tabindex="0" role="region" aria-label="Mapa del campo">
       <div class="admin-map-canvas-stage">
         <img class="admin-map-background" src="assets/maps/carto-orto-detalle.png" alt="Plano del campo de Burnout Airsoft" draggable="false">
         <?php if ($editable): ?>
-        <canvas width="1600" height="1131" aria-label="Lienzo de dibujo sobre el plano del campo. Usa el ratón o un dedo para dibujar."></canvas>
+        <canvas class="is-pan-tool" width="1600" height="1131" aria-label="Lienzo de dibujo sobre el plano del campo. Usa el ratón o un dedo para dibujar."></canvas>
         <?php endif; ?>
         <div class="burnout-map-overlay" data-map-overlay aria-hidden="true"></div>
       </div>

@@ -23,9 +23,10 @@ const context = vm.createContext({
     window: { burnoutCreateMap: value => value }, missionMapPopup: popup,
     catalogEditor: editor, importPopup: importer, missionMapGeneration: 0, missionMapBusy: false,
     missionMapReady: false, missionMapDraft: null, missionMapParent: null, missionMapOpener: null, missionMapApi: null,
+    operationId: 7, missionMapOperationId: null, refresh() {},
     async api(action, data, post) { calls.push({ action, data, post }); if (fail) throw new Error('Error de prueba'); return { annotations: 'data:image/png;base64,SAVED' }; }
 });
-vm.runInContext(source.slice(source.indexOf('        async function closeMissionMap('), source.indexOf('        function missionSource(')), context);
+vm.runInContext(source.slice(source.indexOf('        async function closeMissionMap('), source.indexOf('        var catalogTables =')), context);
 const saveStart = source.indexOf("            missionMapPopup.querySelector('[data-hq-mission-map-save]').addEventListener");
 vm.runInContext(source.slice(saveStart, source.indexOf("            root.querySelectorAll('[data-hq-catalog-browser]')", saveStart)), context);
 (async () => {
@@ -42,11 +43,31 @@ vm.runInContext(source.slice(saveStart, source.indexOf("            root.querySe
     assert.equal(calls.at(-1).post, true);
     assert.equal(editor.classList.contains('is-open'), true);
     assert.equal(opener.focused, true);
-    await context.openMissionMap(42, false, opener);
+    importer.classList.add('is-open');
+    await context.openMissionMap(42, true, opener, { parent: importer });
+    assert.equal(importer.classList.contains('is-open'), false);
+    assert.equal(save.hidden, false);
+    assert.equal(editApi.data, 'data:image/png;base64,SAVED');
+    await save.click({});
+    assert.equal(calls.at(-1).action, 'catalog_map_save');
+    assert.equal(calls.at(-1).data.catalog_id, 42);
+    assert.equal(importer.classList.contains('is-open'), true);
+    await context.openMissionMap(81, false, opener, { assigned: true });
     assert.equal(save.hidden, true); assert.equal(editable.hidden, true);
     assert.equal(readApi.data, 'data:image/png;base64,SAVED');
     await context.closeMissionMap();
-    assert.equal(importer.classList.contains('is-open'), true);
+    await context.openMissionMap(81, true, opener, { assigned: true });
+    assert.equal(calls.at(-1).action, 'mission_map_preview');
+    assert.equal(calls.at(-1).data.mission_id, 81);
+    assert.equal(save.hidden, false);
+    assert.equal(save.disabled, false);
+    context.operationId = 8;
+    await save.click({});
+    assert.equal(calls.at(-1).action, 'mission_map_save');
+    assert.equal(calls.at(-1).data.operation_id, 7);
+    assert.equal(calls.at(-1).data.mission_id, 81);
+    assert.equal(calls.at(-1).data.annotations, 'data:image/png;base64,EDIT');
+    assert.equal(calls.at(-1).post, true);
     calls = [];
     await context.openMissionMap(0, true, opener);
     assert.equal(editApi.data, null);

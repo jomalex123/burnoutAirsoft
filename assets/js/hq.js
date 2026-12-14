@@ -255,6 +255,7 @@
         }
         var missionMapPopup = root.querySelector('[data-hq-mission-map-popup]');
         var missionMapParent = null, missionMapOpener = null, missionMapId = 0, missionMapApi = null;
+        var missionMapOperationId = null;
         var missionMapGeneration = 0, missionMapBusy = false, missionMapReady = false, missionMapDraft = null;
         function mapIcon(button) {
             var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -275,13 +276,19 @@
             } else {
                 document.body.classList.remove('burnout-popup-open');
             }
-            if (missionMapOpener && missionMapOpener.isConnected) missionMapOpener.focus();
+            if (missionMapOpener && missionMapOpener.isConnected) {
+                missionMapOpener.focus();
+            } else if (missionMapOperationId !== null && missionMapOperationId === operationId) {
+                var button = root.querySelector('[data-hq-script-action="map"][data-hq-script-mission="' + missionMapId + '"]');
+                (button || scriptTeam).focus();
+            }
         }
-        async function openMissionMap(id, editable, opener, assigned) {
+        async function openMissionMap(id, editable, opener, { assigned = false, parent = catalogEditor } = {}) {
             if (missionMapBusy) return;
             var request = ++missionMapGeneration;
             missionMapId = Number(id); missionMapOpener = opener;
-            missionMapParent = assigned ? null : editable ? catalogEditor : importPopup;
+            missionMapOperationId = assigned ? operationId : null;
+            missionMapParent = assigned ? null : parent;
             if (missionMapParent) {
                 missionMapParent.classList.remove('is-open'); missionMapParent.setAttribute('aria-hidden', 'true');
             }
@@ -300,7 +307,7 @@
             (editable ? edit : preview).style.visibility = 'hidden';
             try {
                 var data = { annotations: missionMapDraft };
-                if (assigned) data = await api('mission_map_preview', { mission_id: missionMapId });
+                if (assigned) data = await api('mission_map_preview', { operation_id: missionMapOperationId, mission_id: missionMapId });
                 else if (missionMapId) data = await api('catalog_map', { catalog_id: missionMapId });
                 if (!root.isConnected || request !== missionMapGeneration) return;
                 await missionMapApi.setAnnotations(data.annotations);
@@ -351,8 +358,8 @@
                 } else {
                     var mapCell = node('td', 'hq-mission-map-column');
                     var mapButton = node('button', 'hq-mission-map-button'); mapButton.type = 'button';
-                    mapButton.dataset.hqMissionMapPreview = item.id;
-                    mapButton.title = 'Ver mapa'; mapButton.setAttribute('aria-label', 'Ver mapa: ' + item.title);
+                    mapButton.dataset.hqImportMissionMap = item.id;
+                    mapButton.title = 'Editar mapa'; mapButton.setAttribute('aria-label', 'Editar mapa: ' + item.title);
                     mapIcon(mapButton); mapCell.append(mapButton); row.append(mapCell);
                 }
                 body.append(row);
@@ -555,16 +562,23 @@
                 // Los diálogos internos del componente gestionan su propio foco.
                 if (!missionMapPopup.querySelector('.burnout-map .burnout-popup.is-open')) trapPopupFocus(event, missionMapPopup);
             });
-            missionMapPopup.querySelector('[data-hq-mission-map-save]').addEventListener('click', async function (event) {
-                if (missionMapBusy || !missionMapReady || !await missionMapApi.flush()) return;
+            missionMapPopup.querySelector('[data-hq-mission-map-save]').addEventListener('click', async function () {
+                if (missionMapBusy || !missionMapReady) return;
                 var saveButton = missionMapPopup.querySelector('[data-hq-mission-map-save]');
+                var assignedOperation = missionMapOperationId;
                 missionMapBusy = true; saveButton.disabled = true;
                 try {
+                    if (!await missionMapApi.flush() || !root.isConnected) return;
                     var annotations = missionMapApi.exportAnnotations();
-                    if (missionMapId) await api('catalog_map_save', { catalog_id: missionMapId, annotations: annotations }, true);
+                    if (assignedOperation !== null) {
+                        await api('mission_map_save', { operation_id: assignedOperation, mission_id: missionMapId, annotations: annotations }, true);
+                    } else if (missionMapId) await api('catalog_map_save', { catalog_id: missionMapId, annotations: annotations }, true);
                     else missionMapDraft = annotations;
                     missionMapBusy = false;
-                    if (root.isConnected) await closeMissionMap();
+                    if (root.isConnected) {
+                        await closeMissionMap();
+                        if (assignedOperation !== null && assignedOperation === operationId) void refresh();
+                    }
                 } catch (error) {
                     var message = missionMapPopup.querySelector('[data-hq-mission-map-feedback]');
                     message.textContent = error.message; message.classList.add('is-error');
@@ -597,7 +611,7 @@
                     if (selectedRow) selectedRow.focus();
                 }
                 element.addEventListener('click', function (event) {
-                    if (event.target.closest('[data-hq-catalog-action], [data-hq-mission-map-preview]')) return;
+                    if (event.target.closest('[data-hq-catalog-action], [data-hq-import-mission-map]')) return;
                     var sort = event.target.closest('[data-hq-table-sort]'), item = event.target.closest('[data-hq-catalog-item]'), page = event.target.closest('[data-hq-table-page]');
                     if (sort) { state.direction = state.sort === sort.dataset.hqTableSort ? -state.direction : 1; state.sort = sort.dataset.hqTableSort; state.page = 1; renderCatalogTable(state); }
                     if (page) {
@@ -997,11 +1011,16 @@
                 select.dataset.hqScriptSelect = mission.id;
                 row.append(select);
                 var actions = node('div', 'hq-script-actions');
-                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['map', 'Ver mapa'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
+                var canEditMap = operation?.status === 'active' && Boolean(mission.catalog_id);
+                [['up', 'Subir misión', 'M12 20V4M5 11l7-7 7 7'], ['down', 'Bajar misión', 'M12 4v16M5 13l7 7 7-7'], ['map', canEditMap ? 'Editar mapa' : 'Ver mapa'], ['remove', 'Eliminar misión', 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7']].forEach(function (item) {
                     var button = node('button'); button.type = 'button'; button.title = item[1]; button.setAttribute('aria-label', item[1] + ': ' + mission.title);
                     button.dataset.hqScriptMission = mission.id; button.dataset.hqScriptAction = item[0];
                     actions.append(button);
-                    if (item[0] === 'map') { mapIcon(button); return; }
+                    if (item[0] === 'map') {
+                        button.dataset.hqScriptMapEditable = String(canEditMap);
+                        mapIcon(button);
+                        return;
+                    }
                     button.disabled = !operation || operation.status !== 'active' || (item[0] === 'up' && index === 0) || (item[0] === 'down' && index === missions.length - 1);
                     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
                     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', item[2]); svg.append(path); button.append(svg);
@@ -1307,8 +1326,8 @@
                 stopMissionSpeech();
                 openMissionMap(root.querySelector('[data-hq-form="catalog_save"]').elements.catalog_id.value, true, button); return;
             }
-            if (button.hasAttribute('data-hq-mission-map-preview')) {
-                openMissionMap(button.dataset.hqMissionMapPreview, false, button); return;
+            if (button.hasAttribute('data-hq-import-mission-map')) {
+                openMissionMap(button.dataset.hqImportMissionMap, true, button, { parent: importPopup }); return;
             }
             if (button.hasAttribute('data-hq-player-role')) { openRolePopup(button); return; }
             if (button.hasAttribute('data-hq-player-group')) {
@@ -1341,7 +1360,10 @@
             }
             if (button.dataset.hqScriptAction) {
                 var scriptAction = button.dataset.hqScriptAction;
-                if (scriptAction === 'map') { openMissionMap(button.dataset.hqScriptMission, false, button, true); return; }
+                if (scriptAction === 'map') {
+                    openMissionMap(button.dataset.hqScriptMission, button.dataset.hqScriptMapEditable === 'true', button, { assigned: true });
+                    return;
+                }
                 var scriptOperation = operationId;
                 var team = scriptTeam.value;
                 if (scriptAction === 'remove') {
