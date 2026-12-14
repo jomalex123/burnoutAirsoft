@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS registration_attendees (
   document VARCHAR(40) NOT NULL,
   weapon_role ENUM('Fusilero', 'Tirador Selecto', 'Apoyo', 'Francotirador', 'Escudo') NULL DEFAULT NULL,
   tactical_role ENUM('TL', 'Ingeniero', 'Radio Operator', 'Segundo TL', 'Medico') NULL DEFAULT NULL,
+  hq_absent TINYINT(1) NOT NULL DEFAULT 0,
   document_key VARCHAR(40) GENERATED ALWAYS AS (REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(document), ' ', ''), '-', ''), 0x09, ''), 0x0A, ''), 0x0B, ''), 0x0C, ''), 0x0D, '')) STORED,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

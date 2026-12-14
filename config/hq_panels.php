@@ -113,24 +113,50 @@ $hqTeamView = $hqTeamView ?? false;
     <?php if (!$hqTeamView): ?>
     <section data-map-panel="jugadores" hidden>
       <div class="hq-players-layout">
-        <div class="hq-players-team">
-          <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">0 jugadores · 0 puntos</span></div>
-          <div class="hq-players-roles" data-hq-players-roles="alpha"></div>
-          <div class="hq-players-list" data-hq-players-list="alpha" role="group" aria-label="Inscripciones del equipo Alpha"><p class="hq-empty">Selecciona una partida.</p></div>
+        <div class="hq-players-column">
+          <div class="hq-players-team">
+            <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">0 jugadores · 0 puntos</span></div>
+            <div class="hq-players-roles" data-hq-players-roles="alpha"></div>
+            <div class="hq-players-list" data-hq-players-list="alpha" role="group" aria-label="Inscripciones del equipo Alpha"><p class="hq-empty">Selecciona una partida.</p></div>
+          </div>
+          <details class="hq-players-team hq-players-absent-panel">
+            <summary class="hq-radio-header"><strong>Ausentes de Alpha</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="hq-players-list hq-players-absent" data-hq-players-absent="alpha" role="group" aria-label="Jugadores ausentes de Alpha"><p class="hq-empty">Selecciona una partida.</p></div>
+          </details>
         </div>
         <div class="hq-players-controls" role="group" aria-label="Repartir jugadores">
           <button type="button" class="hq-players-generate" data-hq-players-balance title="Generar equipos equilibrados" aria-label="Generar equipos equilibrados por puntos y roles, sin separar inscripciones" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg></button>
           <button type="button" data-hq-players-move="bravo" title="Mover inscripción a Bravo" aria-label="Mover inscripción seleccionada al equipo Bravo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
           <button type="button" data-hq-players-move="alpha" title="Mover inscripción a Alpha" aria-label="Mover inscripción seleccionada al equipo Alpha" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+          <button type="button" data-hq-attendance-open title="Gestionar asistencia" aria-label="Gestionar asistencia" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 9-5.2m3 4.2h6"/></svg></button>
           <button type="button" data-hq-staff-open title="Añadir staff" aria-label="Añadir staff" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2m-7 12a4 4 0 0 1 8 0"/><circle cx="12" cy="11" r="2"/></svg></button>
         </div>
-        <div class="hq-players-team">
-          <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · 0 puntos</span></div>
-          <div class="hq-players-roles" data-hq-players-roles="bravo"></div>
-          <div class="hq-players-list" data-hq-players-list="bravo" role="group" aria-label="Inscripciones del equipo Bravo"><p class="hq-empty">Selecciona una partida.</p></div>
+        <div class="hq-players-column">
+          <div class="hq-players-team">
+            <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · 0 puntos</span></div>
+            <div class="hq-players-roles" data-hq-players-roles="bravo"></div>
+            <div class="hq-players-list" data-hq-players-list="bravo" role="group" aria-label="Inscripciones del equipo Bravo"><p class="hq-empty">Selecciona una partida.</p></div>
+          </div>
+          <details class="hq-players-team hq-players-absent-panel">
+            <summary class="hq-radio-header"><strong>Ausentes de Bravo</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="hq-players-list hq-players-absent" data-hq-players-absent="bravo" role="group" aria-label="Jugadores ausentes de Bravo"><p class="hq-empty">Selecciona una partida.</p></div>
+          </details>
         </div>
       </div>
     </section>
+    <div class="burnout-popup" data-hq-attendance-popup aria-hidden="true">
+      <div class="burnout-popup__overlay" data-hq-attendance-close></div>
+      <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hq-attendance-title">
+        <div class="burnout-popup__header">
+          <h2 id="hq-attendance-title">Gestionar asistencia</h2>
+          <button class="burnout-popup__close" type="button" data-hq-attendance-close aria-label="Cerrar ventana"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <div class="burnout-popup__body">
+          <ul class="hq-attendance-list" data-hq-attendance-list></ul>
+          <p class="hq-feedback is-error" data-hq-attendance-feedback role="alert" hidden></p>
+        </div>
+      </div>
+    </div>
     <div class="burnout-popup" data-hq-staff-popup aria-hidden="true">
       <div class="burnout-popup__overlay" data-hq-staff-close></div>
       <div class="burnout-popup__dialog" role="dialog" aria-modal="true" aria-labelledby="hq-staff-title">

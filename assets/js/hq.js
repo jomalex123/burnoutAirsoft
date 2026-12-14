@@ -45,6 +45,8 @@
         var staffOpener = root.querySelector('[data-hq-staff-open]');
         var staffPopup = root.querySelector('[data-hq-staff-popup]');
         var staffForm = staffPopup?.querySelector('[data-hq-staff-form]');
+        var attendanceOpener = root.querySelector('[data-hq-attendance-open]');
+        var attendancePopup = root.querySelector('[data-hq-attendance-popup]');
         var statusLabels = { draft: 'Pendiente', active: 'En curso', completed: 'Completada', failed: 'Fallida' };
         var feedback = root.querySelector('[data-hq-feedback]');
         var signal = root.querySelector('[data-hq-signal]');
@@ -873,6 +875,59 @@
                 if (staffForm.elements.team.value) changePlayers('staff_add', Object.fromEntries(new FormData(staffForm)));
             });
         }
+        function closeAttendancePopup(restoreFocus) {
+            if (!attendancePopup?.classList.contains('is-open')) return;
+            attendancePopup.classList.remove('is-open');
+            attendancePopup.setAttribute('aria-hidden', 'true');
+            if (!root.querySelector('.burnout-popup.is-open')) document.body.classList.remove('burnout-popup-open');
+            if (restoreFocus) attendanceOpener.focus();
+        }
+        function renderAttendance(playerId) {
+            var group = playerGroups.find(function (item) { return item.id === selectedPlayerGroup && !item.staff; });
+            if (!group) { closeAttendancePopup(false); return; }
+            var list = attendancePopup.querySelector('[data-hq-attendance-list]');
+            list.replaceChildren();
+            group.players.forEach(function (player) {
+                var row = node('li');
+                var label = player.absent ? 'Habilitar' : 'Deshabilitar';
+                var button = node('button', player.absent ? 'admin-back-link' : 'admin-login-submit', label);
+                button.type = 'button';
+                button.dataset.hqAttendancePlayer = player.id;
+                button.dataset.hqAttendanceAbsent = player.absent ? '0' : '1';
+                button.setAttribute('aria-label', label + ' a ' + player.name);
+                row.append(node('span', '', player.name + ' · ' + player.role), button);
+                list.append(row);
+            });
+            var target = playerId && list.querySelector('[data-hq-attendance-player="' + playerId + '"]');
+            (target || attendancePopup.querySelector('button[data-hq-attendance-close]')).focus();
+        }
+        if (attendancePopup) {
+            attendanceOpener.addEventListener('click', function () {
+                attendancePopup.querySelector('[data-hq-attendance-feedback]').hidden = true;
+                attendancePopup.classList.add('is-open');
+                attendancePopup.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('burnout-popup-open');
+                renderAttendance();
+            });
+            attendancePopup.addEventListener('click', function (event) {
+                if (playersBusy) return;
+                if (event.target.closest('[data-hq-attendance-close]')) { closeAttendancePopup(true); return; }
+                var button = event.target.closest('[data-hq-attendance-player]');
+                if (button) changePlayers('player_attendance', {
+                    registration_id: selectedPlayerGroup,
+                    player_id: button.dataset.hqAttendancePlayer,
+                    absent: button.dataset.hqAttendanceAbsent
+                });
+            });
+            attendancePopup.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!playersBusy) closeAttendancePopup(true);
+                }
+                trapPopupFocus(event, attendancePopup);
+            });
+        }
         function playerControls() {
             if (teamView) return;
             var selected = playerGroups.find(function (group) { return group.id === selectedPlayerGroup; });
@@ -880,7 +935,11 @@
             root.querySelectorAll('[data-hq-players-move]').forEach(function (button) {
                 button.disabled = disabled || !selected || selected.team === button.dataset.hqPlayersMove;
             });
-            root.querySelector('[data-hq-players-balance]').disabled = disabled || !playerGroups.some(function (group) { return !group.staff; });
+            root.querySelector('[data-hq-players-balance]').disabled = disabled || !playerGroups.some(function (group) { return !group.staff && group.points > 0; });
+            if (attendanceOpener) {
+                attendanceOpener.disabled = disabled || !selected || Boolean(selected.staff);
+                attendancePopup.querySelectorAll('[data-hq-attendance-player]').forEach(function (button) { button.disabled = disabled; });
+            }
             if (staffOpener) {
                 staffOpener.disabled = disabled;
                 staffForm.querySelector('[type="submit"]').disabled = disabled || !staffForm.elements.team.value;
@@ -903,24 +962,31 @@
                 var focusedGroup = focused && focused.dataset ? focused.dataset.hqPlayerGroup : null;
                 ['alpha', 'bravo'].forEach(function (team) {
                     var list = root.querySelector('[data-hq-players-list="' + team + '"]');
+                    var absentList = root.querySelector('[data-hq-players-absent="' + team + '"]');
                     list.replaceChildren();
+                    absentList.replaceChildren();
                     var count = 0, points = 0, roles = {};
                     groups.filter(function (group) { return group.team === team; }).forEach(function (group) {
-                        var button = node('button', 'hq-players-group');
-                        if (group.staff) button.classList.add('hq-players-group--staff');
-                        button.type = 'button'; button.dataset.hqPlayerGroup = group.id;
-                        var playerCount = group.players.length;
-                        var playerLabel = playerCount === 1 ? ' jugador' : ' jugadores';
-                        button.append(node('strong', '', (group.name || 'Sin Equipo') + ' · ' + playerCount + playerLabel));
                         group.players.forEach(function (player) {
-                            button.append(node('span', '', player.name + ' · ' + player.role));
+                            if (player.absent) return;
                             roles[player.role] = (roles[player.role] || 0) + 1;
                             count++;
                         });
                         points += group.points;
-                        list.append(button);
+                        [list, absentList].forEach(function (container) {
+                            var players = group.players.filter(function (player) { return Boolean(player.absent) === (container === absentList); });
+                            if (!players.length) return;
+                            var button = node('button', 'hq-players-group');
+                            if (group.staff) button.classList.add('hq-players-group--staff');
+                            button.type = 'button'; button.dataset.hqPlayerGroup = group.id;
+                            var playerLabel = players.length === 1 ? ' jugador' : ' jugadores';
+                            button.append(node('strong', '', (group.name || 'Sin Equipo') + ' · ' + players.length + playerLabel));
+                            players.forEach(function (player) { button.append(node('span', '', player.name + ' · ' + player.role)); });
+                            container.append(button);
+                        });
                     });
                     if (!list.children.length) list.append(node('p', 'hq-empty', operation ? 'Sin jugadores en este equipo.' : 'Selecciona una partida.'));
+                    if (!absentList.children.length) absentList.append(node('p', 'hq-empty', operation ? 'Sin jugadores ausentes.' : 'Selecciona una partida.'));
                     root.querySelector('[data-hq-players-total="' + team + '"]').textContent = count + ' jugadores · ' + points + ' puntos';
                     root.querySelector('[data-hq-players-roles="' + team + '"]').textContent = ['Fusilero', 'Tirador Selecto', 'Francotirador', 'Apoyo', 'Escudo', 'Sin especificar'].filter(function (role) { return role !== 'Sin especificar' || roles[role] > 0; }).map(function (role) { return role + ': ' + (roles[role] || 0); }).join(' · ');
                 });
@@ -939,8 +1005,10 @@
             if (playersBusy || !operationId) return;
             var submittedOperation = operationId;
             var addingStaff = action === 'staff_add';
-            var staffFeedback = addingStaff ? staffPopup.querySelector('[data-hq-staff-feedback]') : null;
-            if (staffFeedback) staffFeedback.hidden = true;
+            var changingAttendance = action === 'player_attendance';
+            var popupFeedback = addingStaff ? staffPopup.querySelector('[data-hq-staff-feedback]')
+                : changingAttendance ? attendancePopup.querySelector('[data-hq-attendance-feedback]') : null;
+            if (popupFeedback) popupFeedback.hidden = true;
             var request = ++playersGeneration;
             playersBusy = true;
             window.clearTimeout(timer);
@@ -952,15 +1020,16 @@
                 if (addingStaff) closeStaffPopup(false);
             } catch (error) {
                 if (submittedOperation === operationId && root.isConnected) {
-                    if (staffFeedback) {
-                        staffFeedback.textContent = error.message;
-                        staffFeedback.hidden = false;
+                    if (popupFeedback) {
+                        popupFeedback.textContent = error.message;
+                        popupFeedback.hidden = false;
                     } else report(error.message, true);
                 }
             } finally {
                 playersBusy = false;
                 if (root.isConnected) {
                     playerControls();
+                    if (changingAttendance && submittedOperation === operationId && attendancePopup.classList.contains('is-open')) renderAttendance(payload.player_id);
                     if (addingStaff && submittedOperation === operationId && section === 'jugadores' && !staffPopup.classList.contains('is-open')) staffOpener.focus();
                     schedule();
                 }
@@ -1188,6 +1257,7 @@
         }
         function clearOperation(message) {
             closeStaffPopup(false);
+            closeAttendancePopup(false);
             closeScriptRemove(false);
             document.querySelector('.admin-map-page')?.hqMap?.load(0);
             operationId = 0;
@@ -1259,7 +1329,10 @@
         }
         root.addEventListener('burnout:hq-section', function (event) {
             section = event.detail;
-            if (section !== 'jugadores') closeStaffPopup(false);
+            if (section !== 'jugadores') {
+                closeStaffPopup(false);
+                closeAttendancePopup(false);
+            }
             updateHeading();
             if (section === 'ajustes') loadCatalog().catch(function (error) { report(error.message, true); });
             if (section === 'mapa') { window.clearTimeout(timer); return; }

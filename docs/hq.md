@@ -239,6 +239,14 @@ Administración, o al borrarla desde Registros, se ejecuta el mismo generador co
 los asistentes que quedan en la partida, aunque todavía no se haya abierto en HQ.
 El alta o borrado y el reparto se guardan en la misma transacción.
 
+Encima de «Añadir staff», «Gestionar asistencia» se habilita al seleccionar una
+inscripción. Desde su popup se puede deshabilitar o volver a habilitar a cada
+asistente. Los ausentes aparecen debajo de su equipo, conservan su inscripción
+y se trasladan con ella. Quedan fuera del recuento, los puntos, el reparto por
+roles y la plantilla del enlace. Marcar una ausencia libera la función táctica.
+Los listados de ausentes empiezan plegados y se abren al pulsar su cabecera.
+Un grupo completamente ausente se puede seleccionar en el listado inferior.
+
 Debajo de las flechas, «Añadir staff» abre un popup con nombre, rol de arma y
 equipo Alpha o Bravo. El alta se guarda por partida. En Jugadores del HQ el staff
 aparece como «STAFF», con borde y fondo azules y selección roja. Cuenta como un

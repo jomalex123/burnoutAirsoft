@@ -281,6 +281,19 @@ try {
     hq_check($status === 200 && $teamState['roster']['team'] === 'alpha' && $teamState['roster']['count'] === 4, 'El enlace recibe solo su plantilla aunque manipule el canal');
     hq_check(array_keys($teamState['roster']['players'][0]) === ['id', 'name', 'role', 'team_name', 'tactical_role'], 'La plantilla del enlace incluye equipo y función, sin documentos ni contactos');
     $alphaPlayer = $teamState['roster']['players'][0]['id'];
+    $absentId = $players['groups'][0]['players'][1]['id'];
+    $absence = $playersPayload + ['registration_id' => $playerRegistrations[0], 'player_id' => $absentId];
+    [$status] = hq_request($alpha, 'player_attendance', $absence + ['absent' => '1'], true, true);
+    hq_check($status === 403, 'El enlace no puede cambiar la asistencia');
+    [$status, $withAbsence] = hq_request($admin, 'player_attendance', $absence + ['absent' => '1'], true);
+    hq_check($status === 200 && $withAbsence['groups'][0]['points'] === 1 && $withAbsence['groups'][0]['players'][1]['absent'] === true, 'La ausencia se guarda y descuenta los puntos');
+    [$status, $withAbsence] = hq_request($admin, 'players_move', $playersPayload + ['registration_id' => $playerRegistrations[0], 'team' => 'bravo'], true);
+    hq_check($status === 200 && $withAbsence['groups'][0]['team'] === 'bravo' && $withAbsence['groups'][0]['players'][1]['absent'] === true, 'La ausencia se traslada con su inscripción');
+    [$status, $withoutAbsent] = hq_request($bravo, 'state', $playersPayload, false, true);
+    hq_check($status === 200 && $withoutAbsent['roster']['count'] === 1 && !in_array($absentId, array_column($withoutAbsent['roster']['players'], 'id'), true), 'La plantilla del enlace excluye al ausente');
+    [$status, $restored] = hq_request($admin, 'player_attendance', $absence + ['absent' => '0'], true);
+    hq_check($status === 200 && $restored['groups'][0]['points'] === 4 && $restored['groups'][0]['players'][1]['absent'] === false, 'Habilitar devuelve al jugador y recupera sus puntos');
+    hq_request($admin, 'players_move', $playersPayload + ['registration_id' => $playerRegistrations[0], 'team' => 'alpha'], true);
     foreach (['TL', 'Ingeniero', 'Radio Operator', 'Segundo TL', 'Medico', ''] as $function) {
         [$status, $roleResult] = hq_request($alpha, 'player_role', $playersPayload + ['player_id' => $alphaPlayer, 'tactical_role' => $function], true, true);
         hq_check($status === 200 && $roleResult['roster']['players'][0]['tactical_role'] === ($function === '' ? null : $function), 'El enlace asigna y retira su función: ' . ($function ?: 'ninguna'));

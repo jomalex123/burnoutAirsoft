@@ -17,7 +17,7 @@ function burnout_hq_team_players(int $eventId, string $team): array
         'SELECT a.id, a.full_name AS name, COALESCE(a.weapon_role, ?) AS role,
                 COALESCE(r.team_name, ?) AS team_name, a.tactical_role
          FROM registrations r JOIN registration_attendees a ON a.registration_id = r.id AND a.event_id = r.event_id
-         WHERE r.event_id = ? AND r.hq_team = ?
+         WHERE r.event_id = ? AND r.hq_team = ? AND a.hq_absent = 0
          ORDER BY CASE a.tactical_role
              WHEN \'TL\' THEN 0
              WHEN \'Segundo TL\' THEN 1
@@ -52,7 +52,7 @@ function burnout_hq_set_player_role(int $operationId, string $team, array $sessi
             http_response_code(401);
             throw new BurnoutUserException('Accede de nuevo con el código de tu equipo.');
         }
-        $query = $pdo->prepare('SELECT a.id FROM registration_attendees a JOIN registrations r ON r.id = a.registration_id AND r.event_id = a.event_id WHERE a.id = ? AND r.event_id = ? AND r.hq_team = ? FOR UPDATE');
+        $query = $pdo->prepare('SELECT a.id FROM registration_attendees a JOIN registrations r ON r.id = a.registration_id AND r.event_id = a.event_id WHERE a.id = ? AND r.event_id = ? AND r.hq_team = ? AND a.hq_absent = 0 FOR UPDATE');
         $query->execute([$playerId, $operation['event_id'], $team]);
         if (!$query->fetchColumn()) {
             http_response_code(403);
@@ -104,7 +104,7 @@ function burnout_hq_limit_player_roles(int $eventId, array $movedRegistrations):
 function burnout_hq_players(int $eventId): array
 {
     $query = burnout_pdo()->prepare(
-        'SELECT r.id AS registration_id, r.team_name, r.hq_team, a.id, a.full_name, a.weapon_role
+        'SELECT r.id AS registration_id, r.team_name, r.hq_team, a.id, a.full_name, a.weapon_role, a.hq_absent
          FROM registrations r JOIN registration_attendees a ON a.registration_id = r.id AND a.event_id = r.event_id
          WHERE r.event_id = ? ORDER BY r.id, a.id'
     );
@@ -117,9 +117,10 @@ function burnout_hq_players(int $eventId): array
             $groups[$id] = ['id' => $id, 'name' => burnout_registration_team_name($row['team_name']) ?? '', 'team' => $row['hq_team'], 'points' => 0, 'players' => []];
         }
         $role = $row['weapon_role'] ?? 'Sin especificar';
-        $points = $weights[$role] ?? 1;
+        $absent = (bool) $row['hq_absent'];
+        $points = $absent ? 0 : ($weights[$role] ?? 1);
         $groups[$id]['points'] += $points;
-        $groups[$id]['players'][] = ['id' => (int) $row['id'], 'name' => $row['full_name'], 'role' => $role, 'points' => $points];
+        $groups[$id]['players'][] = ['id' => (int) $row['id'], 'name' => $row['full_name'], 'role' => $role, 'points' => $points, 'absent' => $absent];
     }
     $query = burnout_pdo()->prepare(
         'SELECT id, full_name, weapon_role, team FROM hq_staff_players WHERE event_id = ? ORDER BY id'
@@ -147,6 +148,7 @@ function burnout_hq_group_vector(array $group): array
     $roles = array_keys(burnout_hq_player_weights());
     $vector = array_fill(0, count($roles) + 2, 0);
     foreach ($group['players'] as $player) {
+        if (!empty($player['absent'])) continue;
         $role = array_search($player['role'], $roles, true);
         if ($role === false) $role = count($roles) - 1;
         $vector[0] += burnout_hq_player_weights()[$roles[$role]];
@@ -232,11 +234,13 @@ function burnout_hq_balance_players(array $registrations): array
     if (!$registrations) return [];
     $groups = burnout_hq_balance_groups($registrations);
     $vectors = array_map('burnout_hq_group_vector', $groups);
+    $vectors = array_filter($vectors, static fn (array $vector): bool => $vector[1] > 0);
+    if (!$vectors) return [];
     $best = [];
     $bestScore = PHP_INT_MAX;
     // Varias construcciones deterministas evitan depender del orden de inscripción.
     for ($seed = 0; $seed < 16; $seed++) {
-        $order = array_keys($groups);
+        $order = array_keys($vectors);
         usort($order, static function (int $a, int $b) use ($seed, $groups, $vectors): int {
             if ($seed === 0) return $vectors[$b][0] <=> $vectors[$a][0] ?: $groups[$a]['id'] <=> $groups[$b]['id'];
             return strcmp(hash('sha256', $seed . ':' . $groups[$a]['id']), hash('sha256', $seed . ':' . $groups[$b]['id']));
@@ -279,6 +283,7 @@ function burnout_hq_balance_players(array $registrations): array
     }
     $assignments = [];
     foreach ($groups as $index => $group) {
+        if (!isset($best[$index])) continue;
         foreach ($group['registration_ids'] as $id) {
             $assignments[$id] = $best[$index] === 1 ? 'alpha' : 'bravo';
         }
@@ -350,6 +355,18 @@ function burnout_hq_mutate_players(int $operationId, array $input, string $actio
             $query->execute([$eventId, $name, $role, $team]);
         } elseif ($action === 'players_balance') {
             burnout_hq_rebalance_players($eventId);
+        } elseif ($action === 'player_attendance') {
+            $playerId = burnout_hq_id($input, 'player_id');
+            $registrationId = burnout_hq_id($input, 'registration_id');
+            $absent = burnout_hq_choice($input, 'absent', ['0', '1']) === '1' ? 1 : 0;
+            $query = $pdo->prepare('SELECT id FROM registration_attendees WHERE id = ? AND registration_id = ? AND event_id = ? FOR UPDATE');
+            $query->execute([$playerId, $registrationId, $eventId]);
+            if (!$query->fetchColumn()) {
+                http_response_code(404);
+                throw new BurnoutUserException('El jugador ya no pertenece a esta inscripción de la partida.');
+            }
+            $query = $pdo->prepare('UPDATE registration_attendees SET hq_absent = ?, tactical_role = IF(? = 1, NULL, tactical_role) WHERE id = ?');
+            $query->execute([$absent, $absent, $playerId]);
         } else {
             $team = burnout_hq_choice($input, 'team', ['alpha', 'bravo']);
             if (isset($input['staff_id'])) {

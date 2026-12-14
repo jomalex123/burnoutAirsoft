@@ -181,6 +181,17 @@ Aplicada en XAMPP local el 17/11/2026, con copia JSON privada de esquema y datos
 inscripciones verificada antes del ALTER y comparación de las siete filas originales
 después. Los despliegues en PRE y PRO están documentados más abajo.
 
+### Asistencia de jugadores
+
+`migrations/2026_12_14_hq_player_absences.sql` añade
+`registration_attendees.hq_absent`. Los asistentes existentes se consideran
+presentes por defecto. Aplicar una sola vez, con copia previa y antes de desplegar
+el código de asistencia. El bando sigue asociado a la inscripción.
+Aplicada en XAMPP local con copia previa y verificación de los datos existentes.
+Aplicada en PRE y PRO el 14/12/2026. En cada entorno se verificó la copia SQL gzip
+antes del cambio y se comprobó la integridad de las 21 tablas y el valor inicial
+de asistencia de los registros existentes.
+
 ### Funciones de jugadores
 
 `migrations/2026_11_17_hq_player_tactical_role.sql` añade

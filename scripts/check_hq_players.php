@@ -20,6 +20,9 @@ function players_group(int $id, array $roles): array
 players_check(burnout_hq_balance_players([]) === [], 'Sin jugadores');
 $staff = players_group(-1, ['Apoyo']) + ['staff' => true, 'team' => 'alpha'];
 $regular = players_group(1, ['Apoyo']);
+$absent = ['id' => 3, 'players' => [['role' => 'Apoyo', 'absent' => true]]];
+players_check(burnout_hq_group_vector($absent) === array_fill(0, 8, 0), 'Los ausentes no aportan jugadores, rol ni puntos');
+players_check(burnout_hq_balance_players([$regular, $absent]) === burnout_hq_balance_players([$regular]), 'Una inscripción totalmente ausente conserva su equipo en el reparto');
 $withoutStaff = burnout_hq_balance_players([$regular]);
 players_check(burnout_hq_balance_players([$staff]) === [], 'El reparto no mueve al staff');
 players_check(burnout_hq_balance_players([$staff, $regular]) === $withoutStaff, 'El staff de Alpha no influye en el reparto');

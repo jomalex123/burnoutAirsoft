@@ -74,11 +74,25 @@
 .hq-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .hq-settings--access { grid-template-columns: 1fr; }
 .hq-players-layout { display: grid; grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr); gap: 16px; align-items: stretch; margin: 20px 0; }
+.hq-players-column { display: grid; grid-template-rows: subgrid; grid-row: span 2; min-width: 0; }
 .hq-players-team { min-width: 0; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; background: #fff; }
 .hq-players-team .hq-radio-header { flex-wrap: wrap; }
 .hq-players-roles { padding: 12px 16px; font-size: 12px; color: #555; border-bottom: 1px solid #ddd; }
 .hq-players-list { min-height: 300px; max-height: 60vh; overflow-y: auto; padding: 14px; background: #f4f4f4; }
+.hq-players-list.hq-players-absent { min-height: 0; max-height: 35vh; overflow-x: hidden; }
+.hq-players-absent-panel { align-self: start; }
+.hq-players-absent-panel > summary { align-items: center; cursor: pointer; list-style: none; }
+.hq-players-absent-panel > summary::-webkit-details-marker { display: none; }
+.hq-players-absent-panel > summary:hover { background: #252525; }
+.hq-players-absent-panel > summary:focus-visible { outline: 2px solid #df1f29; outline-offset: -3px; }
+.hq-players-absent-panel > summary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.hq-players-absent-panel[open] > summary svg { transform: rotate(180deg); }
+.hq-attendance-list { list-style: none; padding: 0; margin: 0; }
+.hq-attendance-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+.hq-attendance-list li span { min-width: 0; overflow-wrap: anywhere; }
+.hq-attendance-list li button { flex-shrink: 0; }
 .hq-console button.hq-players-group { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #ddd; border-radius: 8px; color: #151515; padding: 12px; margin-bottom: 12px; text-transform: none; height: auto; }
+.hq-console .hq-players-absent button.hq-players-group { box-sizing: border-box; min-width: 0; max-width: 100%; margin-inline: 0; white-space: normal; }
 .hq-console button.hq-players-group.is-selected, .hq-console button.hq-players-group:not(:disabled):hover { border-color: #df1f29; background: #fff1f2; color: #151515; }
 .hq-console button.hq-players-group.hq-players-group--staff:not(.is-selected) { border-color: #2672bd; background: rgba(38, 114, 189, .1); }
 .hq-staff-teams { min-width: 0; padding: 0; border: 0; margin: 0; }
@@ -121,7 +135,8 @@
 @media (max-width: 700px) {
   .hq-players-layout { grid-template-columns: minmax(0, 1fr); }
   .hq-players-controls { display: grid; grid-template-columns: repeat(3, 44px); justify-content: center; justify-items: center; }
-  .hq-players-controls [data-hq-staff-open] { grid-column: 1 / -1; }
+  .hq-players-column { grid-row: auto; grid-template-rows: auto auto; gap: 16px; }
+  .hq-players-controls :is([data-hq-attendance-open], [data-hq-staff-open]) { grid-column: 1 / -1; }
   .hq-players-controls [data-hq-players-move] svg { transform: rotate(90deg); }
   .hq-players-list { min-height: 160px; max-height: 40vh; }
 }

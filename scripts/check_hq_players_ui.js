@@ -19,20 +19,20 @@ function element(tag = 'div', className = '', text = '') {
     };
 }
 for (const team of ['alpha', 'bravo']) {
-    for (const type of ['list', 'total', 'roles']) parts[`[data-hq-players-${type}="${team}"]`] = element();
+    for (const type of ['list', 'total', 'roles', 'absent']) parts[`[data-hq-players-${type}="${team}"]`] = element();
 }
 const moves = ['alpha', 'bravo'].map(team => {
     const button = element('button'); button.dataset.hqPlayersMove = team; return button;
 });
 parts['[data-hq-players-balance]'] = element('button');
-const allGroups = () => ['alpha', 'bravo'].flatMap(team => parts[`[data-hq-players-list="${team}"]`].children.filter(child => child.tag === 'button'));
+const allGroups = () => ['alpha', 'bravo'].flatMap(team => ['list', 'absent'].flatMap(type => parts[`[data-hq-players-${type}="${team}"]`].children.filter(child => child.tag === 'button')));
 const roleNames = () => (parts['[data-hq-roster-list]']?.children || []).filter(row => row.className === 'hq-team-player').map(row => row.children[0].children[0]);
 const groups = [
     { id: 1, name: '<script>grupo</script>', team: 'alpha', points: 4, players: [{ name: '<img src=x>', role: 'Fusilero', points: 1 }, { name: 'Jugador 2', role: 'Apoyo', points: 3 }] },
     { id: 2, name: '', team: 'bravo', points: 2, players: [{ name: 'Jugador 3', role: 'Tirador Selecto', points: 2 }] }
 ];
 const context = vm.createContext({
-    teamView: false, playerGroups: [], selectedPlayerGroup: 0, playersSignature: '', playersBusy: false, playersGeneration: 0,
+    teamView: false, playerGroups: [], selectedPlayerGroup: 0, playersSignature: '', playersBusy: false, playersGeneration: 0, attendanceOpener: null, attendancePopup: null, staffOpener: null,
     operation: { status: 'active' }, operationId: 10, section: 'jugadores', timer: 0,
     document: { activeElement: null, body: element(), createElementNS(namespace, tag) { return element(tag); } }, node: element, window: { clearTimeout() {} }, schedule() {}, report() {},
     root: {
@@ -54,6 +54,13 @@ vm.runInContext('selectedPlayerGroup = 1; playerControls()', context);
 assert.equal(moves[0].disabled, true);
 assert.equal(moves[1].disabled, false);
 assert.equal(allGroups()[0].attributes['aria-pressed'], 'true');
+context.withAbsence = [{ ...groups[0], points: 1, players: [groups[0].players[0], { ...groups[0].players[1], absent: true }] }, groups[1]];
+vm.runInContext('renderPlayers(withAbsence)', context);
+assert.equal(parts['[data-hq-players-total="alpha"]'].textContent, '1 jugadores · 1 puntos');
+assert.equal(parts['[data-hq-players-absent="alpha"]'].children[0].children[1].textContent, 'Jugador 2 · Apoyo');
+assert.equal(parts['[data-hq-players-absent="alpha"]'].children[0].attributes['aria-pressed'], 'true');
+vm.runInContext("withAbsence[0].team = 'bravo'; renderPlayers(withAbsence)", context);
+assert.equal(parts['[data-hq-players-absent="bravo"]'].children[0].dataset.hqPlayerGroup, 1);
 vm.runInContext("operation.status = 'closed'; playerControls()", context);
 assert.ok(moves.every(button => button.disabled));
 assert.equal(parts['[data-hq-players-balance]'].disabled, true);
@@ -76,7 +83,7 @@ context.rolePopup = element();
 context.rolePopup.querySelector = selector => popupParts[selector] || (selector.includes('aria-pressed') ? choices.find(button => button.attributes['aria-pressed'] === 'true') : choices[0]);
 context.rolePopup.querySelectorAll = () => choices;
 vm.runInContext(source.slice(source.indexOf('        function trapPopupFocus('), source.indexOf('        function closeImport()')), context);
-vm.runInContext(source.slice(source.indexOf('        function playerRoleIcon('), source.indexOf('        function playerControls()')), context);
+vm.runInContext(source.slice(source.indexOf('        function playerRoleIcon('), source.indexOf('        function closeStaffPopup(')), context);
 context.roster = { team: 'bravo', count: 1, players: [{ id: 7, name: '<script>Jugador</script>', role: 'Apoyo', team_name: 'Equipo de prueba', tactical_role: 'TL' }] };
 vm.runInContext('renderTeamPlayers(roster)', context);
 assert.equal(parts['[data-hq-roster-team]'].textContent, 'Equipo Bravo');
