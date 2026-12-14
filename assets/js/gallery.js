@@ -58,10 +58,10 @@ window.initGalleryPage = function () {
         openAlbum(images, 0);
       });
     }
-    button.setAttribute('aria-label', 'Abrir galeria ' + (event.title || 'del evento'));
+    if (!albumLinks) button.setAttribute('aria-label', 'Abrir galería ' + (event.title || 'del evento'));
 
     image.src = event.cover || 'images/resources/maintenance.webp';
-    image.alt = images[0] && (images[0].alt || images[0].label) ? images[0].alt || images[0].label : event.title || 'Galeria de evento';
+    image.alt = albumLinks ? '' : (images[0] && (images[0].alt || images[0].label) ? images[0].alt || images[0].label : event.title || 'Galería de evento');
     image.loading = 'lazy';
     image.onerror = function () {
       image.onerror = null;
@@ -72,15 +72,23 @@ window.initGalleryPage = function () {
     meta.className = 'event-gallery-card__meta';
     meta.textContent = eventMeta || 'Evento Burnout';
     title.textContent = event.title || 'Galeria de evento';
-    count.textContent = String(event.imageCount || images.length || 0) + ((event.imageCount || images.length) === 1 ? ' imagen' : ' imagenes');
-
-    button.appendChild(image);
-
-    body.appendChild(meta);
+    var imageCount = event.imageCount || images.length;
+    count.textContent = imageCount + (imageCount === 1 ? ' imagen' : ' imágenes');
     body.appendChild(title);
+    body.appendChild(meta);
     body.appendChild(count);
+
     article.appendChild(button);
-    article.appendChild(body);
+    if (albumLinks) {
+      var cover = document.createElement('span');
+      cover.className = 'albums-cover';
+      cover.appendChild(image);
+      button.appendChild(cover);
+      button.appendChild(body);
+    } else {
+      button.appendChild(image);
+      article.appendChild(body);
+    }
 
     return article;
   }

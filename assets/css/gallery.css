@@ -97,14 +97,14 @@
 
 .event-gallery-card strong,
 .event-gallery-empty p {
-  color: #555;
+  color: #df1f29;
   font-size: 16px;
   line-height: 1.5;
   margin: 0;
 }
 
 .event-gallery-card strong {
-  color: #151515;
+  color: #df1f29;
   font-size: 13px;
   letter-spacing: .08em;
   text-transform: uppercase;
