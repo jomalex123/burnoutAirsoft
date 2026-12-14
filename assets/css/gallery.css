@@ -291,6 +291,42 @@
   right: 6px;
 }
 
+.gallery-load-actions:has(.gallery-load-more:not([hidden])) {
+  display: flex;
+  justify-content: center;
+  padding: 34px 0 12px;
+}
+
+.gallery-load-more {
+  background: #151515;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  font-family: "Yantramanav", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  min-width: 180px;
+  padding: 14px 20px;
+  text-transform: uppercase;
+  transition: background .2s ease, opacity .2s ease;
+}
+
+.gallery-load-more:enabled:hover,
+.gallery-load-more:focus-visible {
+  background: #df1f29;
+}
+
+.gallery-load-more:focus-visible {
+  outline: 2px solid #df1f29;
+  outline-offset: 3px;
+}
+
+.gallery-load-more:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
 body:has(.album-gallery-page) .ug-lightbox :is(.ug-lightbox-arrow-left, .ug-lightbox-arrow-right, .ug-lightbox-button-close),
 .instagram-modal .gallery-modal-button {
   width: 44px;

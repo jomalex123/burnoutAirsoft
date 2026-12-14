@@ -75,7 +75,10 @@
 
         <section class="ms-section__block" aria-label="Fotos del evento">
           <p data-album-status role="status"></p>
-          <div id="albumGalleryPhotos" class="album-gallery-photos" data-album-photos></div>
+          <div id="albumGalleryPhotos" class="album-gallery-photos" data-album-photos tabindex="-1"></div>
+          <div class="gallery-load-actions">
+            <button class="gallery-load-more" type="button" data-album-load-more aria-controls="albumGalleryPhotos" hidden>Cargar m&aacute;s</button>
+          </div>
         </section>
       </main>
 

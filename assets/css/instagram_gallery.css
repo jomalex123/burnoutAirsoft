@@ -109,39 +109,6 @@
   outline-offset: -2px;
 }
 
-.instagram-gallery-actions {
-  display: flex;
-  justify-content: center;
-  padding: 34px 0 12px;
-}
-
-.instagram-load-more {
-  background: #151515;
-  border: 0;
-  color: #fff;
-  cursor: pointer;
-  font-family: "Yantramanav", sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: .12em;
-  min-width: 180px;
-  padding: 14px 20px;
-  text-transform: uppercase;
-  transition: background .2s ease, color .2s ease, opacity .2s ease;
-}
-
-.instagram-load-more:hover,
-.instagram-load-more:focus-visible {
-  background: #df1f29;
-  color: #fff;
-  outline: none;
-}
-
-.instagram-load-more:disabled {
-  cursor: wait;
-  opacity: .65;
-}
-
 .instagram-empty {
   background: #fff;
   border: 1px solid rgba(21, 21, 21, .1);

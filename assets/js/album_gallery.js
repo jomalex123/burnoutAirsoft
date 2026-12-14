@@ -20,6 +20,7 @@
     var meta = root.querySelector('[data-album-meta]');
     var status = root.querySelector('[data-album-status]');
     var gallery = root.querySelector('[data-album-photos]');
+    var loadMore = root.querySelector('[data-album-load-more]');
     if (!slug) {
       status.textContent = 'Elige un álbum para ver sus fotos.';
       return;
@@ -45,21 +46,9 @@
       meta.textContent = [album.date, album.turn].filter(Boolean).join(' · ');
       meta.hidden = !meta.textContent;
 
-      var imageNodes = document.createDocumentFragment();
-      album.images.forEach(function (photo, index) {
-        var image = document.createElement('img');
-        var url = new URL(photo.src, document.baseURI);
-        if (url.protocol !== 'https:' && url.origin !== window.location.origin) return;
-        // Unite Gallery reutiliza estos atributos al construir el marcado de las teselas.
-        var safeUrl = url.href.replace(/["'<>]/g, function (character) {
-          return '%' + character.charCodeAt(0).toString(16);
-        });
-        image.alt = 'Foto ' + (index + 1);
-        image.setAttribute('data-thumb', safeUrl);
-        image.setAttribute('data-image', safeUrl);
-        imageNodes.appendChild(image);
-      });
-      gallery.appendChild(imageNodes);
+      var batchSize = 12;
+      var displayed = Math.min(batchSize, album.images.length);
+      gallery.append(...createPhotoNodes(album.images.slice(0, displayed), 0));
       page.viewer = $(gallery).unitegallery({
         gallery_theme: 'tiles',
         // Las columnas muestran cada foto al cargarla. Las filas justificadas esperan al álbum completo.
@@ -75,12 +64,41 @@
         lightbox_overlay_color: '#151515'
       });
       status.hidden = true;
+      loadMore.hidden = displayed >= album.images.length;
+      loadMore.addEventListener('click', function () {
+        var next = Math.min(displayed + batchSize, album.images.length);
+        var nodes = createPhotoNodes(album.images.slice(displayed, next), displayed);
+        if (nodes.length) page.viewer.addItems(nodes);
+        displayed = next;
+        if (displayed >= album.images.length) {
+          gallery.focus({ preventScroll: true });
+          loadMore.hidden = true;
+        }
+      });
     } catch (error) {
       if (page === activePage && root.isConnected) {
         status.textContent = 'No se han podido cargar las fotos del álbum.';
       }
     }
   };
+
+  function createPhotoNodes(photos, offset) {
+    var nodes = [];
+    photos.forEach(function (photo, index) {
+      var url = new URL(photo.src, document.baseURI);
+      if (url.protocol !== 'https:' && url.origin !== window.location.origin) return;
+      // Unite Gallery reutiliza estos atributos al construir el marcado de las teselas.
+      var safeUrl = url.href.replace(/["'<>]/g, function (character) {
+        return '%' + character.charCodeAt(0).toString(16);
+      });
+      var image = document.createElement('img');
+      image.alt = 'Foto ' + (offset + index + 1);
+      image.setAttribute('data-thumb', safeUrl);
+      image.setAttribute('data-image', safeUrl);
+      nodes.push(image);
+    });
+    return nodes;
+  }
 
   if (!window.__burnoutLoadingPageScript) {
     document.addEventListener('DOMContentLoaded', function () { window.initAlbumGalleryPage(); });
