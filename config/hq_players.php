@@ -101,14 +101,30 @@ function burnout_hq_limit_player_roles(int $eventId, array $movedRegistrations):
     }
 }
 
+function burnout_hq_player_mmr(int $games, bool $star): float
+{
+    return 1.0 + ($games > 3 ? 0.25 : 0) + ($star ? 0.25 : 0);
+}
+
 function burnout_hq_players(int $eventId): array
 {
+    // Leer el historial vigente sin depender de la última sincronización de Ajustes.
     $query = burnout_pdo()->prepare(
-        'SELECT r.id AS registration_id, r.team_name, r.hq_team, a.id, a.full_name, a.weapon_role, a.hq_absent
+        'SELECT r.id AS registration_id, r.team_name, r.hq_team, a.id, a.full_name, a.weapon_role, a.hq_absent,
+                s.skill, s.adjustments, s.is_deleted, history.games_played
          FROM registrations r JOIN registration_attendees a ON a.registration_id = r.id AND a.event_id = r.event_id
+         LEFT JOIN hq_player_stats alias_stats ON alias_stats.corrected_document = a.document_key
+         LEFT JOIN hq_player_stats s ON s.document_key = COALESCE(alias_stats.document_key, a.document_key)
+         LEFT JOIN (
+             SELECT COALESCE(previous.document_key, past.document_key) AS source_key, COUNT(*) AS games_played
+             FROM registration_attendees past JOIN events e ON e.id = past.event_id
+             LEFT JOIN hq_player_stats previous ON previous.corrected_document = past.document_key
+             WHERE past.hq_absent = 0 AND e.event_date < ? AND past.event_id <> ?
+             GROUP BY COALESCE(previous.document_key, past.document_key)
+         ) history ON history.source_key = COALESCE(s.document_key, a.document_key)
          WHERE r.event_id = ? ORDER BY r.id, a.id'
     );
-    $query->execute([$eventId]);
+    $query->execute([burnout_hq_today(), $eventId, $eventId]);
     $groups = [];
     $weights = burnout_hq_player_weights();
     foreach ($query->fetchAll() as $row) {
@@ -119,8 +135,12 @@ function burnout_hq_players(int $eventId): array
         $role = $row['weapon_role'] ?? 'Sin especificar';
         $absent = (bool) $row['hq_absent'];
         $points = $absent ? 0 : ($weights[$role] ?? 1);
+        $adjustments = json_decode($row['adjustments'] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
+        $games = (int) $row['games_played'] + ($adjustments['games_played'] ?? 0);
+        $mmr = $row['is_deleted'] ? 1.0 : burnout_hq_player_mmr($games, (bool) $row['skill']);
         $groups[$id]['points'] += $points;
-        $groups[$id]['players'][] = ['id' => (int) $row['id'], 'name' => $row['full_name'], 'role' => $role, 'points' => $points, 'absent' => $absent];
+        $groups[$id]['players'][] = ['id' => (int) $row['id'], 'name' => $row['full_name'], 'role' => $role,
+            'points' => $points, 'mmr' => $absent ? 0 : $mmr, 'absent' => $absent];
     }
     $query = burnout_pdo()->prepare(
         'SELECT id, full_name, weapon_role, team FROM hq_staff_players WHERE event_id = ? ORDER BY id'
@@ -136,33 +156,35 @@ function burnout_hq_players(int $eventId): array
             'team' => $row['team'],
             'staff' => true,
             'points' => $points,
-            'players' => [['id' => $id, 'name' => $row['full_name'], 'role' => $role, 'points' => $points]],
+            'players' => [['id' => $id, 'name' => $row['full_name'], 'role' => $role, 'points' => $points, 'mmr' => 1]],
         ];
     }
     return array_values($groups);
 }
 
-// Vector: puntos, personas y cantidades por rol.
+// Vector: puntos, personas, MMR en cuartos y cantidades por rol.
 function burnout_hq_group_vector(array $group): array
 {
     $roles = array_keys(burnout_hq_player_weights());
-    $vector = array_fill(0, count($roles) + 2, 0);
+    $vector = array_fill(0, count($roles) + 3, 0);
     foreach ($group['players'] as $player) {
         if (!empty($player['absent'])) continue;
         $role = array_search($player['role'], $roles, true);
         if ($role === false) $role = count($roles) - 1;
         $vector[0] += burnout_hq_player_weights()[$roles[$role]];
         $vector[1]++;
-        $vector[$role + 2]++;
+        $vector[2] += (int) round(4 * ($player['mmr'] ?? 1));
+        $vector[$role + 3]++;
     }
     return $vector;
 }
 
 function burnout_hq_balance_score(array $difference): int
 {
-    $score = 4 * $difference[0] ** 2 + $difference[1] ** 2;
+    // Escala común de 4 para comparar cuartos de MMR sin redondear las diferencias.
+    $score = 16 * $difference[0] ** 2 + 4 * $difference[1] ** 2 + $difference[2] ** 2;
     foreach (array_values(burnout_hq_player_weights()) as $index => $weight) {
-        $score += ($weight * $difference[$index + 2]) ** 2;
+        $score += 4 * ($weight * $difference[$index + 3]) ** 2;
     }
     return $score;
 }
@@ -245,7 +267,7 @@ function burnout_hq_balance_players(array $registrations): array
             if ($seed === 0) return $vectors[$b][0] <=> $vectors[$a][0] ?: $groups[$a]['id'] <=> $groups[$b]['id'];
             return strcmp(hash('sha256', $seed . ':' . $groups[$a]['id']), hash('sha256', $seed . ':' . $groups[$b]['id']));
         });
-        $difference = array_fill(0, 8, 0);
+        $difference = array_fill(0, count(reset($vectors)), 0);
         $sides = [];
         foreach ($order as $index) {
             $alpha = burnout_hq_vector_add($difference, $vectors[$index], 1);

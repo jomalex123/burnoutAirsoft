@@ -441,6 +441,32 @@ Tablas principales:
 No documentar ni exponer credenciales reales. Para nuevas referencias usar siempre
 `config/env.example.php`.
 
+## Formato obligatorio de tablas de gestión
+
+Aplicar este formato por defecto a cada tabla nueva y a las que se pidan adaptar.
+Usar como referencia Gestionar jugadores de HQ (`config/hq_stats_table.php`, `initStatsTable`
+en `assets/js/hq.js`) y los estilos compartidos de Registros y Misiones.
+Como excepción, en Gestionar jugadores la estrella sustituye al lápiz y al popup
+de edición. Permite cambiar la habilidad directamente y no es una columna ordenable.
+
+- En la cabecera, título a la izquierda y **Filtrar** arriba a la derecha. Abrir un popup
+  con filtros combinables para los campos de la tabla y acciones Limpiar filtros y Aplicar filtros.
+- Justo debajo, alinear a la derecha **X de Y registros** (filtrados de totales, con el nombre
+  de la entidad) e inmediatamente a su derecha el desplegable **5 / 10 / 15** filas, con 5 iniciales.
+- Permitir ordenar **todas las columnas de datos** en ambos sentidos con botones en las cabeceras,
+  indicador de dirección y `aria-sort`. Ordenar números por valor y texto en español.
+- Terminar cada fila con botones compactos de lápiz y papelera con etiquetas accesibles.
+  Editar abre un popup con los datos actuales. Borrar requiere un popup de confirmación
+  que identifique la fila, con Cancelar a la izquierda y Aceptar a la derecha, también en móvil.
+- Usar `.burnout-popup`, gestionar foco, Tab, Escape y retorno del foco. Validar permisos,
+  CSRF y datos en servidor. Persistir los cambios y refrescar la tabla sin perder filtros ni orden.
+- Filtrar y ordenar todo el conjunto antes de paginar. Mostrar páginas numeradas debajo
+  de la tabla cuando haya varias, destacar la actual y ajustar la página tras un borrado.
+  Volver a la primera página al cambiar filtros, orden o tamaño.
+- Reutilizar `.admin-table`, `.admin-table-scroll`, `.admin-table-controls` y la paginación
+  de Registros. Comprobar móvil, carga directa y navegación parcial. Mantener las excepciones
+  explícitas como Importar misión (selector de cinco filas fijas).
+
 ## Admin
 
 Paginas:
@@ -470,7 +496,7 @@ el entorno correspondiente y requiere autorización. No son pruebas rutinarias.
   Pantalla completa incluye lienzo y botonera, sin cabecera ni selector.
 - Cada equipo tiene una única misión en curso. Las nuevas quedan Pendientes; Reiniciar vuelve
   a Pendiente y borra la recepción. Solo Gestionar guion elimina la asignación de la partida.
-- Ajustes contiene GESTIONAR GUION, ENLACES DE EQUIPO y GESTIONAR MISIONES, siempre visibles.
+- Ajustes incluye Gestionar guion, Enlaces de equipo, Gestionar misiones y Gestionar jugadores.
 - El catálogo usa Categoría. Nueva misión y lápiz comparten popup; la papelera exige confirmar
   y desactiva la entrada sin modificar las misiones asignadas. Los formularios no están bajo la tabla.
 - Importar muestra siempre 5 filas con filtros directos. Gestionar Misiones usa 5/10/15 y

@@ -18,7 +18,7 @@ El entorno local habitual del proyecto utiliza **XAMPP**: Apache y MySQL locales
 - Administración de partidas, registros, galerías y contenido de la normativa.
 - Comunicados desde Gestionar Partidas: elegir evento, escribir asunto y mensaje y enviarlo individualmente al correo principal de cada inscripción. Los listados de Borrar evento y Enviar comunicado muestran 5 eventos por página, ordenados por fecha descendente. Solo Borrar evento muestra el aforo.
 - HQ por partida: mapa temporal en memoria, misiones secuenciales, catálogo y canales Alpha/Bravo.
-- Jugadores en HQ: traslado de inscripciones completas entre Alpha/Bravo y reparto automático por puntos y roles, con asignación guardada por partida.
+- Jugadores en HQ permite mover inscripciones completas entre Alpha y Bravo y equilibra puntos, roles, número de jugadores y MMR. Cada jugador aporta 1 de MMR, más 0,25 por estrella y 0,25 desde la cuarta partida jugada. La asignación se guarda por partida.
 - El enlace HQ muestra los jugadores en un panel plegable. Al pulsar un nombre, un popup con cinco iconos permite asignar Team Leader, Ingeniero, Radio Operator, Segundo TL o Médico a sus propios jugadores, sin modificar armas ni puntuaciones. Las filas con función se resaltan suavemente.
 - El enlace incluye un mapa de solo lectura debajo de Misiones, con zoom y pantalla completa. La sección de chat se llama Canales tanto en el enlace como en administración.
 - Los mapas comparten el componente `config/map_component.php`, `assets/js/map.js` y `assets/css/map.css`, con modos de edición y lectura y estado independiente por instancia.
@@ -218,6 +218,32 @@ SOURCE /tmp/burnout-migration.sql;
 ```
 
 Consultar [database/README.md](database/README.md) para más detalles. Hacer copia de seguridad antes de modificar bases con datos existentes.
+
+## Formato obligatorio de tablas de gestión
+
+Aplicar este formato por defecto a cada tabla nueva y a las que se pidan adaptar.
+Usar como referencia Gestionar jugadores de HQ (`config/hq_stats_table.php`, `initStatsTable`
+en `assets/js/hq.js`) y los estilos compartidos de Registros y Misiones.
+Como excepción, en Gestionar jugadores la estrella sustituye al lápiz y al popup
+de edición. Permite cambiar la habilidad directamente y no es una columna ordenable.
+
+- En la cabecera, título a la izquierda y **Filtrar** arriba a la derecha. Abrir un popup
+  con filtros combinables para los campos de la tabla y acciones Limpiar filtros y Aplicar filtros.
+- Justo debajo, alinear a la derecha **X de Y registros** (filtrados de totales, con el nombre
+  de la entidad) e inmediatamente a su derecha el desplegable **5 / 10 / 15** filas, con 5 iniciales.
+- Permitir ordenar **todas las columnas de datos** en ambos sentidos con botones en las cabeceras,
+  indicador de dirección y `aria-sort`. Ordenar números por valor y texto en español.
+- Terminar cada fila con botones compactos de lápiz y papelera con etiquetas accesibles.
+  Editar abre un popup con los datos actuales. Borrar requiere un popup de confirmación
+  que identifique la fila, con Cancelar a la izquierda y Aceptar a la derecha, también en móvil.
+- Usar `.burnout-popup`, gestionar foco, Tab, Escape y retorno del foco. Validar permisos,
+  CSRF y datos en servidor. Persistir los cambios y refrescar la tabla sin perder filtros ni orden.
+- Filtrar y ordenar todo el conjunto antes de paginar. Mostrar páginas numeradas debajo
+  de la tabla cuando haya varias, destacar la actual y ajustar la página tras un borrado.
+  Volver a la primera página al cambiar filtros, orden o tamaño.
+- Reutilizar `.admin-table`, `.admin-table-scroll`, `.admin-table-controls` y la paginación
+  de Registros. Comprobar móvil, carga directa y navegación parcial. Mantener las excepciones
+  explícitas como Importar misión (selector de cinco filas fijas).
 
 ## Convenciones de desarrollo
 

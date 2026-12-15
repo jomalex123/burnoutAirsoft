@@ -115,7 +115,7 @@ $hqTeamView = $hqTeamView ?? false;
       <div class="hq-players-layout">
         <div class="hq-players-column">
           <div class="hq-players-team">
-            <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">0 jugadores · 0 puntos</span></div>
+            <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">0 jugadores · P.ROL 0 · MMR 0 · Puntos 0</span></div>
             <div class="hq-players-roles" data-hq-players-roles="alpha"></div>
             <div class="hq-players-list" data-hq-players-list="alpha" role="group" aria-label="Inscripciones del equipo Alpha"><p class="hq-empty">Selecciona una partida.</p></div>
           </div>
@@ -125,7 +125,7 @@ $hqTeamView = $hqTeamView ?? false;
           </details>
         </div>
         <div class="hq-players-controls" role="group" aria-label="Repartir jugadores">
-          <button type="button" class="hq-players-generate" data-hq-players-balance title="Generar equipos equilibrados" aria-label="Generar equipos equilibrados por puntos y roles, sin separar inscripciones" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg></button>
+          <button type="button" class="hq-players-generate" data-hq-players-balance title="Generar equipos equilibrados" aria-label="Generar equipos equilibrados por MMR, puntos y roles, sin separar inscripciones" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg></button>
           <button type="button" data-hq-players-move="bravo" title="Mover inscripción a Bravo" aria-label="Mover inscripción seleccionada al equipo Bravo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
           <button type="button" data-hq-players-move="alpha" title="Mover inscripción a Alpha" aria-label="Mover inscripción seleccionada al equipo Alpha" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
           <button type="button" data-hq-attendance-open title="Gestionar asistencia" aria-label="Gestionar asistencia" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 9-5.2m3 4.2h6"/></svg></button>
@@ -133,7 +133,7 @@ $hqTeamView = $hqTeamView ?? false;
         </div>
         <div class="hq-players-column">
           <div class="hq-players-team">
-            <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · 0 puntos</span></div>
+            <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · P.ROL 0 · MMR 0 · Puntos 0</span></div>
             <div class="hq-players-roles" data-hq-players-roles="bravo"></div>
             <div class="hq-players-list" data-hq-players-list="bravo" role="group" aria-label="Inscripciones del equipo Bravo"><p class="hq-empty">Selecciona una partida.</p></div>
           </div>
@@ -219,8 +219,8 @@ $hqTeamView = $hqTeamView ?? false;
         <div class="hq-settings-panel__heading"><h3>GESTIONAR MISIONES</h3><button class="admin-filter-button" type="button" data-hq-catalog-filter-open>Filtrar</button></div>
         <?php $hqCatalogTableMode = 'manage'; require __DIR__ . '/hq_catalog_table.php'; ?>
         <div class="hq-catalog-new"><button type="button" data-hq-catalog-new>Nueva misión</button></div>
-
       </div>
+      <?php require __DIR__ . '/hq_stats_table.php'; ?>
     </section>
     <div class="burnout-popup hq-catalog-editor-popup" data-hq-catalog-editor-popup aria-hidden="true">
       <div class="burnout-popup__overlay" data-hq-catalog-editor-close></div>

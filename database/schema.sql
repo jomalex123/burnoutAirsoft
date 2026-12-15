@@ -51,6 +51,25 @@ CREATE TABLE IF NOT EXISTS events (
   KEY events_time_slot_index (time_slot)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS hq_player_stats (
+  document_key VARCHAR(40) NOT NULL,
+  full_name VARCHAR(160) NOT NULL,
+  skill TINYINT UNSIGNED NOT NULL DEFAULT 0 CHECK (skill IN (0, 1)),
+  games_played INT UNSIGNED NOT NULL DEFAULT 0,
+  rifleman INT UNSIGNED NOT NULL DEFAULT 0,
+  marksman INT UNSIGNED NOT NULL DEFAULT 0,
+  support_count INT UNSIGNED NOT NULL DEFAULT 0,
+  sniper INT UNSIGNED NOT NULL DEFAULT 0,
+  shield INT UNSIGNED NOT NULL DEFAULT 0,
+  corrected_document VARCHAR(40) DEFAULT NULL,
+  name_edited TINYINT(1) NOT NULL DEFAULT 0,
+  adjustments JSON DEFAULT NULL,
+  is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  UNIQUE KEY hq_player_stats_corrected_unique (corrected_document),
+  PRIMARY KEY (document_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS hq_staff_players (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   event_id INT UNSIGNED NOT NULL,

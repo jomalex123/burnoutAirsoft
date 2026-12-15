@@ -176,7 +176,7 @@ reiniciar se validan en servidor bajo bloqueo transaccional de la operación. Re
 devuelve a Pendiente y elimina la confirmación de recepción. Para borrar una misión
 de la partida, se usa la papelera de Gestionar guion.
 
-Ajustes contiene tres paneles fijos, sin desplegables:
+Ajustes contiene cuatro paneles fijos, sin desplegables:
 
 1. **GESTIONAR GUION:** dos columnas iguales por encima de 640 px; en móvil se apilan.
    A la izquierda se elige el equipo y se muestran sus misiones, con subir, bajar y papelera.
@@ -194,6 +194,20 @@ Ajustes contiene tres paneles fijos, sin desplegables:
    «Mapa» abre `mapa_equipo.php` con el código que muestra el popup.
    El botón QR muestra la misma URL en un código escaneable, generado en el navegador.
 3. **GESTIONAR MISIONES:** catálogo global, independiente de la partida seleccionada.
+4. **GESTIONAR JUGADORES** muestra ocho columnas ordenables, páginas de 5/10/15 filas
+   y borrado con confirmación. Solo se edita la habilidad pulsando la estrella junto
+   a la papelera. Gris indica 0 y rojo indica 1. Los únicos filtros son Nombre, DNI
+   y Habilidad. La habilidad no se ordena. El nombre y el DNI son de solo lectura.
+   Los contadores son de solo lectura y respetan las correcciones anteriores.
+   El nombre editado prevalece sobre la inscripción y se vinculan tanto el DNI original
+   como el corregido. El borrado lógico oculta la ficha incluso en futuras sincronizaciones
+   y conserva las inscripciones. Dos ediciones simultáneas requieren revisar la ficha actualizada.
+   Al abrir Ajustes, el POST administrativo `player_stats` agrupa por documento normalizado
+   y toma el nombre de la última inscripción. Recalcula los totales con las inscripciones
+   existentes de días anteriores (Europe/Madrid), salvo ausentes. El staff carece de DNI
+   y queda fuera. Una asistencia sin rol suma solo al total. Se conserva la ficha aunque
+   se borren todas sus inscripciones, manteniendo los ajustes manuales. La habilidad comienza en 0,
+   se conserva al recalcular y aporta 0,25 al MMR cuando está marcada.
 
 ## Catálogo e importación
 
@@ -252,7 +266,8 @@ equipo Alpha o Bravo. El alta se guarda por partida. En Jugadores del HQ el staf
 aparece como «STAFF», con borde y fondo azules y selección roja. Cuenta como un
 jugador y suma los puntos y la cantidad de su rol. Las flechas permiten cambiarlo
 de bando. El reparto automático calcula el equilibrio solo con las inscripciones
-y mantiene al staff en el bando asignado.
+y mantiene al staff en el bando asignado. Cada miembro del staff figura con MMR 1
+en la cabecera, igual que cuenta en los totales de jugadores y puntos.
 
 El reparto automático conserva juntas las inscripciones del mismo equipo. Para
 comparar nombres, convierte a minúsculas y quita puntos, comas, asteriscos y espacios.
@@ -268,10 +283,17 @@ sobre una inscripción completa.
 
 Puntos: Fusilero 1, Tirador Selecto 2, Francotirador 2, Apoyo 3 y Escudo 2.
 Los asistentes anteriores sin rol mantienen «Sin especificar» y cuentan 1 punto.
+El MMR individual parte de 1. Una estrella suma 0,25 y cuatro o más partidas
+jugadas suman otros 0,25, con un máximo de 1,5. El cálculo usa el historial de
+días anteriores en Madrid, sin ausencias ni la propia partida, aunque no se haya
+abierto Ajustes. Una ficha borrada aporta solo el valor base. Los ausentes no
+aportan MMR. Cada cabecera muestra jugadores presentes, P.ROL, MMR y Puntos.
+El total se calcula como `Puntos = P.ROL + MMR − jugadores presentes` para sumar
+solo las bonificaciones de experiencia y habilidad a los puntos por rol.
 El generador usa varias distribuciones deterministas y mejoras mediante movimientos
 o intercambios de grupos completos. Prioriza mantener los grupos juntos, incluso si
 eso deja un reparto desigual. Minimiza `4 × diferencia_puntos² +
-diferencia_jugadores² + suma((peso_rol × diferencia_cantidad_rol)²)`.
+4 × diferencia_MMR² + diferencia_jugadores² + suma((peso_rol × diferencia_cantidad_rol)²)`.
 Busca un reparto aproximado; las inscripciones indivisibles pueden impedir la igualdad.
 No garantiza el óptimo matemático. El botón, las altas y los borrados pueden
 reemplazar las asignaciones manuales.

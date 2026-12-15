@@ -1,5 +1,28 @@
 # Base de datos y entornos
 
+### Estadísticas de jugadores de HQ (15/12/2026)
+
+Instalar las dos migraciones de estadísticas antes de desplegar el reparto por MMR.
+El registro público, las altas y bajas administrativas y HQ consultan esta tabla.
+El MMR se calcula al leer la plantilla, sin una columna adicional.
+
+El 15/12/2026 se aplicaron ambas migraciones en PRE y PRO, previa copia SQL gzip
+verificada de cada base. Se sincronizaron y comprobaron las fichas con las inscripciones
+del propio entorno. PRE registró 57 jugadores y 20 asistencias, y PRO 76 jugadores
+y 107 asistencias. La habilidad inicial fue 0. No repetir el ALTER en estos entornos.
+
+La migración inicial y el esquema crean `skill` como indicador binario con valor
+predeterminado 0. Si la tabla se creó con el valor anterior 1, revisar las fichas
+antes de cambiar el valor por defecto y conservar las habilidades marcadas manualmente.
+
+Tras una copia previa, aplicar `database/migrations/2026_12_15_hq_player_stats.sql`
+en instalaciones con roles, documento normalizado y control de asistencia. A continuación
+aplicar una sola vez `database/migrations/2026_12_15_hq_player_stats_management.sql`
+para admitir correcciones, control de versión y borrado lógico. Si ya existe la tabla
+inicial, aplicar solo esta segunda migración tras comprobar sus columnas.
+La tabla `hq_player_stats` se rellena al entrar en Ajustes de HQ. Las instalaciones
+nuevas la incluyen en `database/schema.sql`. Ver [criterios de recuento](../docs/hq.md).
+
 ### Subidas de la galería
 
 El límite de la aplicación es de 20 MB por imagen. La columna

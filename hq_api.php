@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/hq.php';
 require_once __DIR__ . '/config/hq_players.php';
+require_once __DIR__ . '/config/hq_player_stats.php';
 require_once __DIR__ . '/config/hq_mission_maps.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -17,7 +18,7 @@ try {
         throw new BurnoutUserException('Método no permitido.');
     }
     $input = $method === 'POST' ? $_POST : $_GET;
-    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_save', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'staff_add', 'player_role', 'player_attendance']);
+    $action = burnout_hq_choice($input, 'action', ['login', 'logout', 'list', 'state', 'team_map', 'select', 'settings', 'access', 'access_view', 'mission', 'mission_update', 'mission_status', 'mission_map_preview', 'mission_map_save', 'mission_map_reveal', 'ack', 'message', 'catalog_map', 'catalog_map_save', 'catalog', 'catalog_save', 'catalog_remove', 'map', 'map_save', 'mission_move', 'mission_remove', 'players', 'players_move', 'players_balance', 'staff_add', 'player_role', 'player_attendance', 'player_stats', 'player_stats_save', 'player_stats_delete']);
     if (($method === 'GET') !== in_array($action, ['list', 'state', 'team_map', 'catalog', 'catalog_map', 'mission_map_preview', 'map', 'players', 'access_view'], true)) {
         http_response_code(405);
         throw new BurnoutUserException('Método no permitido.');
@@ -91,6 +92,8 @@ try {
         $pdo = burnout_pdo();
         if ($action === 'list') {
             $result['operations'] = burnout_hq_available_events();
+        } elseif (in_array($action, ['player_stats', 'player_stats_save', 'player_stats_delete'], true)) {
+            $result['stats'] = burnout_hq_player_stats($action, $input);
         } elseif ($action === 'player_role') {
             if ($team === null) {
                 http_response_code(403);

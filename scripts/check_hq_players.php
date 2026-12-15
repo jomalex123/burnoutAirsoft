@@ -18,10 +18,21 @@ function players_group(int $id, array $roles): array
 }
 
 players_check(burnout_hq_balance_players([]) === [], 'Sin jugadores');
+players_check(burnout_hq_player_mmr(3, false) === 1.0, 'Tres partidas no dan bonificación');
+players_check(burnout_hq_player_mmr(0, true) === 1.25, 'La estrella añade un cuarto');
+players_check(burnout_hq_player_mmr(4, false) === 1.25, 'La cuarta partida añade un cuarto');
+players_check(burnout_hq_player_mmr(20, true) === 1.5, 'Las dos bonificaciones se acumulan una sola vez');
+$rated = [];
+foreach ([1.5, 1.25, 1.0, 1.25] as $i => $mmr) {
+    $rated[] = ['id' => $i + 1, 'players' => [['role' => 'Fusilero', 'mmr' => $mmr]]];
+}
+$split = burnout_hq_balance_players($rated);
+players_check($split[1] === $split[3] && $split[2] === $split[4] && $split[1] !== $split[2],
+    'Con roles idénticos equilibra 1,5 + 1 frente a 1,25 + 1,25');
 $staff = players_group(-1, ['Apoyo']) + ['staff' => true, 'team' => 'alpha'];
 $regular = players_group(1, ['Apoyo']);
 $absent = ['id' => 3, 'players' => [['role' => 'Apoyo', 'absent' => true]]];
-players_check(burnout_hq_group_vector($absent) === array_fill(0, 8, 0), 'Los ausentes no aportan jugadores, rol ni puntos');
+players_check(burnout_hq_group_vector($absent) === array_fill(0, 9, 0), 'Los ausentes no aportan jugadores, rol, MMR ni puntos');
 players_check(burnout_hq_balance_players([$regular, $absent]) === burnout_hq_balance_players([$regular]), 'Una inscripción totalmente ausente conserva su equipo en el reparto');
 $withoutStaff = burnout_hq_balance_players([$regular]);
 players_check(burnout_hq_balance_players([$staff]) === [], 'El reparto no mueve al staff');
@@ -41,7 +52,7 @@ foreach ($roles as $index => $role) {
     $groups[] = players_group($index * 2 + 2, [$role]);
 }
 $assignment = burnout_hq_balance_players($groups);
-$difference = array_fill(0, 8, 0);
+$difference = array_fill(0, 9, 0);
 foreach ($groups as $group) $difference = burnout_hq_vector_add($difference, burnout_hq_group_vector($group), $assignment[$group['id']] === 'alpha' ? 1 : -1);
 players_check(burnout_hq_balance_score($difference) === 0, 'Reparto exacto de roles, puntos y jugadores cuando las parejas lo permiten');
 players_check(burnout_hq_balance_players($groups) === $assignment, 'Resultado reproducible');

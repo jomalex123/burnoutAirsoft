@@ -965,11 +965,12 @@
                     var absentList = root.querySelector('[data-hq-players-absent="' + team + '"]');
                     list.replaceChildren();
                     absentList.replaceChildren();
-                    var count = 0, points = 0, roles = {};
+                    var count = 0, points = 0, mmr = 0, roles = {};
                     groups.filter(function (group) { return group.team === team; }).forEach(function (group) {
                         group.players.forEach(function (player) {
                             if (player.absent) return;
                             roles[player.role] = (roles[player.role] || 0) + 1;
+                            mmr += player.mmr;
                             count++;
                         });
                         points += group.points;
@@ -987,7 +988,10 @@
                     });
                     if (!list.children.length) list.append(node('p', 'hq-empty', operation ? 'Sin jugadores en este equipo.' : 'Selecciona una partida.'));
                     if (!absentList.children.length) absentList.append(node('p', 'hq-empty', operation ? 'Sin jugadores ausentes.' : 'Selecciona una partida.'));
-                    root.querySelector('[data-hq-players-total="' + team + '"]').textContent = count + ' jugadores · ' + points + ' puntos';
+                    var totalPoints = points + (mmr - count);
+                    root.querySelector('[data-hq-players-total="' + team + '"]').textContent =
+                        count + ' jugadores · P.ROL ' + points + ' · MMR ' + mmr.toLocaleString('es-ES') +
+                        ' · Puntos ' + totalPoints.toLocaleString('es-ES');
                     root.querySelector('[data-hq-players-roles="' + team + '"]').textContent = ['Fusilero', 'Tirador Selecto', 'Francotirador', 'Apoyo', 'Escudo', 'Sin especificar'].filter(function (role) { return role !== 'Sin especificar' || roles[role] > 0; }).map(function (role) { return role + ': ' + (roles[role] || 0); }).join(' · ');
                 });
                 if (focusedGroup) root.querySelector('[data-hq-player-group="' + focusedGroup + '"]')?.focus();
@@ -1327,6 +1331,198 @@
                 if (!next) clearOperation('No hay eventos del calendario disponibles para hoy o fechas futuras.');
             }
         }
+        var statsPanel = root.querySelector('[data-hq-stats]');
+        var loadStats = statsPanel && !teamView ? initStatsTable(statsPanel) : function () {};
+
+        function initStatsTable(panel) {
+            var fields = Array.from(panel.querySelectorAll('[data-stats-sort]'));
+            var body = panel.querySelector('tbody');
+            var size = panel.querySelector('select');
+            var count = panel.querySelector('[role=status]');
+            var pages = panel.querySelector('.admin-registration-pages');
+            var filterButton = panel.querySelector('[data-stats-filter]');
+            var actions = panel.querySelector('template');
+            var players = [], filters = {}, page = 1, sort = 'full_name', direction = 1;
+            var busy = false, opener, current;
+
+            function matches(player) {
+                if (filters.skill && Number(player.skill) !== Number(filters.skill)) return false;
+                if (filters.full_name && !normalizeCatalog(player.full_name).includes(normalizeCatalog(filters.full_name))) return false;
+                return !filters.document_key || player.document_key.toUpperCase().includes(filters.document_key.toUpperCase().replace(/[\s-]/g, ''));
+            }
+
+            function render() {
+                var items = players.filter(matches);
+                items.sort(function (a, b) {
+                    var order = sort === 'full_name' || sort === 'document_key'
+                        ? a[sort].localeCompare(b[sort], 'es', { sensitivity: 'base', numeric: true })
+                        : Number(a[sort]) - Number(b[sort]);
+                    return direction * order;
+                });
+                var limit = Number(size.value);
+                var total = Math.max(1, Math.ceil(items.length / limit));
+                page = Math.min(page, total);
+                count.textContent = items.length + ' de ' + players.length + ' jugadores';
+                fields.forEach(function (button) {
+                    var active = button.dataset.statsSort === sort;
+                    button.parentElement.setAttribute('aria-sort', active ? direction === 1 ? 'ascending' : 'descending' : 'none');
+                    button.classList.toggle('is-asc', active && direction === 1);
+                    button.classList.toggle('is-desc', active && direction === -1);
+                });
+                body.replaceChildren();
+                items.slice((page - 1) * limit, page * limit).forEach(function (player) {
+                    var row = body.insertRow();
+                    fields.forEach(function (button) {
+                        row.insertCell().textContent = player[button.dataset.statsSort];
+                    });
+                    var cell = row.insertCell();
+                    cell.append(actions.content.cloneNode(true));
+                    cell.querySelectorAll('button').forEach(function (button) {
+                        button.setAttribute('aria-label', button.title + ': ' + player.full_name);
+                        if (button.dataset.action === 'skill') {
+                            button.statsKey = player.source_key;
+                            button.setAttribute('aria-pressed', String(Number(player.skill) === 1));
+                            button.addEventListener('click', function () { return toggleSkill(button, player); });
+                        } else button.addEventListener('click', function () { open('delete', button, player); });
+                    });
+                });
+                if (!items.length) {
+                    var empty = body.insertRow().insertCell();
+                    empty.colSpan = fields.length + 1;
+                    empty.textContent = players.length ? 'No hay jugadores con estos filtros.' : 'Todavía no hay jugadores.';
+                }
+                pages.replaceChildren();
+                pages.parentElement.hidden = total <= 1;
+                for (var index = 1; index <= total; index++) {
+                    var button = node('button', index === page ? 'is-active' : '', index);
+                    button.type = 'button';
+                    button.setAttribute('aria-label', 'Página ' + index);
+                    if (index === page) button.setAttribute('aria-current', 'page');
+                    pages.append(button);
+                }
+            }
+
+            async function toggleSkill(button, player) {
+                if (busy) return;
+                busy = true;
+                button.setAttribute('aria-busy', 'true');
+                try {
+                    var result = await api('player_stats_save', {
+                        source_key: player.source_key,
+                        revision: player.revision,
+                        skill: Number(player.skill) === 1 ? '0' : '1'
+                    }, true);
+                    players = result.stats;
+                    var restoreFocus = document.activeElement === button;
+                    render();
+                    if (restoreFocus) {
+                        var next = Array.from(body.querySelectorAll('[data-action="skill"]')).find(function (item) {
+                            return item.statsKey === player.source_key;
+                        });
+                        (next || filterButton).focus();
+                    }
+                } catch (error) {
+                    count.textContent = error.message;
+                } finally {
+                    busy = false;
+                    button.removeAttribute('aria-busy');
+                }
+            }
+
+            function open(mode, button, player) {
+                if (busy) return;
+                current = player;
+                opener = button;
+                var popup = panel.querySelector('[data-stats-popup="' + mode + '"]');
+                var values = player || filters;
+                popup.querySelectorAll('input, select').forEach(function (input) {
+                    input.value = values[input.name] ?? '';
+                });
+                if (mode === 'delete') popup.querySelector('strong').textContent = player.full_name;
+                popup.querySelector('[role=alert]').textContent = '';
+                popup.classList.add('is-open');
+                popup.setAttribute('aria-hidden', 'false');
+                popup.querySelector('input, .burnout-popup__actions button').focus();
+            }
+
+            function close(popup) {
+                if (busy) return;
+                popup.classList.remove('is-open');
+                popup.setAttribute('aria-hidden', 'true');
+                (opener.isConnected ? opener : filterButton).focus();
+                current = null;
+            }
+
+            filterButton.addEventListener('click', function () { open('filter', filterButton); });
+            size.addEventListener('change', function () { page = 1; render(); });
+            fields.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    direction = sort === button.dataset.statsSort ? -direction : 1;
+                    sort = button.dataset.statsSort;
+                    page = 1;
+                    render();
+                });
+            });
+            pages.addEventListener('click', function (event) {
+                if (!event.target.matches('button')) return;
+                page = Number(event.target.textContent);
+                render();
+                pages.querySelector('[aria-current]').focus();
+            });
+
+            panel.querySelectorAll('[data-stats-popup]').forEach(function (popup) {
+                var mode = popup.dataset.statsPopup;
+                var form = popup.querySelector('form');
+                popup.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape') { event.preventDefault(); close(popup); }
+                    else trapPopupFocus(event, popup);
+                });
+                popup.querySelectorAll('[data-stats-close]').forEach(function (button) {
+                    button.addEventListener('click', function () { close(popup); });
+                });
+                form.addEventListener('reset', function () {
+                    filters = {}; page = 1; render(); close(popup);
+                });
+                form.addEventListener('submit', async function (event) {
+                    event.preventDefault();
+                    if (busy) return;
+                    var data = Object.fromEntries(new FormData(form));
+                    if (mode === 'filter') {
+                        filters = data; page = 1; render(); close(popup); return;
+                    }
+                    data.source_key = current.source_key;
+                    data.revision = current.revision;
+                    var submit = form.querySelector('[type=submit]');
+                    busy = submit.disabled = true;
+                    try {
+                        var result = await api('player_stats_delete', data, true);
+                        players = result.stats;
+                        render();
+                    } catch (error) {
+                        popup.querySelector('[role=alert]').textContent = error.message;
+                        return;
+                    } finally {
+                        busy = submit.disabled = false;
+                    }
+                    close(popup);
+                });
+            });
+
+            return async function () {
+                if (busy) return;
+                busy = true;
+                count.textContent = 'Cargando jugadores…';
+                try {
+                    players = (await api('player_stats', {}, true)).stats;
+                    render();
+                } catch (error) {
+                    count.textContent = error.message;
+                } finally {
+                    busy = false;
+                }
+            };
+        }
+
         root.addEventListener('burnout:hq-section', function (event) {
             section = event.detail;
             if (section !== 'jugadores') {
@@ -1334,7 +1530,10 @@
                 closeAttendancePopup(false);
             }
             updateHeading();
-            if (section === 'ajustes') loadCatalog().catch(function (error) { report(error.message, true); });
+            if (section === 'ajustes') {
+                loadStats();
+                loadCatalog().catch(function (error) { report(error.message, true); });
+            }
             if (section === 'mapa') { window.clearTimeout(timer); return; }
             loadOperations(operationId, true).catch(function (error) { report(error.message, true); });
         });
