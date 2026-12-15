@@ -115,7 +115,7 @@ $hqTeamView = $hqTeamView ?? false;
       <div class="hq-players-layout">
         <div class="hq-players-column">
           <div class="hq-players-team">
-            <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">0 jugadores · P.ROL 0 · MMR 0 · Puntos 0</span></div>
+            <div class="hq-radio-header"><strong>Equipo Alpha</strong><span data-hq-players-total="alpha">Puntos 0</span></div>
             <div class="hq-players-roles" data-hq-players-roles="alpha"></div>
             <div class="hq-players-list" data-hq-players-list="alpha" role="group" aria-label="Inscripciones del equipo Alpha"><p class="hq-empty">Selecciona una partida.</p></div>
           </div>
@@ -133,7 +133,7 @@ $hqTeamView = $hqTeamView ?? false;
         </div>
         <div class="hq-players-column">
           <div class="hq-players-team">
-            <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">0 jugadores · P.ROL 0 · MMR 0 · Puntos 0</span></div>
+            <div class="hq-radio-header"><strong>Equipo Bravo</strong><span data-hq-players-total="bravo">Puntos 0</span></div>
             <div class="hq-players-roles" data-hq-players-roles="bravo"></div>
             <div class="hq-players-list" data-hq-players-list="bravo" role="group" aria-label="Inscripciones del equipo Bravo"><p class="hq-empty">Selecciona una partida.</p></div>
           </div>

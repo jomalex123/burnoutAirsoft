@@ -28,8 +28,8 @@ parts['[data-hq-players-balance]'] = element('button');
 const allGroups = () => ['alpha', 'bravo'].flatMap(team => ['list', 'absent'].flatMap(type => parts[`[data-hq-players-${type}="${team}"]`].children.filter(child => child.tag === 'button')));
 const roleNames = () => (parts['[data-hq-roster-list]']?.children || []).filter(row => row.className === 'hq-team-player').map(row => row.children[0].children[0]);
 const groups = [
-    { id: 1, name: '<script>grupo</script>', team: 'alpha', points: 4, players: [{ name: '<img src=x>', role: 'Fusilero', points: 1 }, { name: 'Jugador 2', role: 'Apoyo', points: 3 }] },
-    { id: 2, name: '', team: 'bravo', points: 2, players: [{ name: 'Jugador 3', role: 'Tirador Selecto', points: 2 }] }
+    { id: 1, name: '<script>grupo</script>', team: 'alpha', points: 4, players: [{ name: '<img src=x>', role: 'Fusilero', points: 1, mmr: 1 }, { name: 'Jugador 2', role: 'Apoyo', points: 3, mmr: 1.25 }] },
+    { id: 2, name: '', team: 'bravo', points: 2, players: [{ name: 'Jugador 3', role: 'Tirador Selecto', points: 2, mmr: 1.5 }] }
 ];
 const context = vm.createContext({
     teamView: false, playerGroups: [], selectedPlayerGroup: 0, playersSignature: '', playersBusy: false, playersGeneration: 0, attendanceOpener: null, attendancePopup: null, staffOpener: null,
@@ -48,7 +48,8 @@ assert.equal(allGroups()[0].children.length, 3); // cabecera + ambos asistentes,
 assert.equal(allGroups()[0].children[1].textContent, '<img src=x> · Fusilero');
 assert.ok(!allGroups()[0].children[0].textContent.includes('puntos'));
 assert.ok(!parts['[data-hq-players-roles="alpha"]'].textContent.includes('Sin especificar: 0'));
-assert.equal(parts['[data-hq-players-total="alpha"]'].textContent, '2 jugadores · 4 puntos');
+assert.equal(parts['[data-hq-players-total="alpha"]'].textContent, 'Puntos 4,25');
+assert.equal(parts['[data-hq-players-total="bravo"]'].textContent, 'Puntos 2,5');
 assert.ok(moves.every(button => button.disabled));
 vm.runInContext('selectedPlayerGroup = 1; playerControls()', context);
 assert.equal(moves[0].disabled, true);
@@ -56,7 +57,7 @@ assert.equal(moves[1].disabled, false);
 assert.equal(allGroups()[0].attributes['aria-pressed'], 'true');
 context.withAbsence = [{ ...groups[0], points: 1, players: [groups[0].players[0], { ...groups[0].players[1], absent: true }] }, groups[1]];
 vm.runInContext('renderPlayers(withAbsence)', context);
-assert.equal(parts['[data-hq-players-total="alpha"]'].textContent, '1 jugadores · 1 puntos');
+assert.equal(parts['[data-hq-players-total="alpha"]'].textContent, 'Puntos 1');
 assert.equal(parts['[data-hq-players-absent="alpha"]'].children[0].children[1].textContent, 'Jugador 2 · Apoyo');
 assert.equal(parts['[data-hq-players-absent="alpha"]'].children[0].attributes['aria-pressed'], 'true');
 vm.runInContext("withAbsence[0].team = 'bravo'; renderPlayers(withAbsence)", context);

@@ -244,7 +244,7 @@ ofrecen editar o sustituir guiones; las importadas siguen tomando el texto del s
 
 ## Jugadores (administración)
 
-Dos cajas muestran Alpha y Bravo, con nombres, roles, totales de jugadores y puntos,
+Dos cajas muestran Alpha y Bravo, con nombres, roles y puntos,
 y cantidades por rol. Se selecciona una inscripción completa y las flechas centrales
 la trasladan; en móvil las cajas se apilan y las flechas apuntan arriba/abajo.
 El botón circular regenera y guarda el reparto. El reparto se conserva al cambiar
@@ -254,7 +254,7 @@ los asistentes que quedan en la partida, aunque todavía no se haya abierto en H
 El alta o borrado y el reparto se guardan en la misma transacción.
 
 Encima de «Añadir staff», «Gestionar asistencia» se habilita al seleccionar una
-inscripción. Desde su popup se puede deshabilitar o volver a habilitar a cada
+inscripción. Desde su popup se puede marcar como «Ausente» o volver a habilitar a cada
 asistente. Los ausentes aparecen debajo de su equipo, conservan su inscripción
 y se trasladan con ella. Quedan fuera del recuento, los puntos, el reparto por
 roles y la plantilla del enlace. Marcar una ausencia libera la función táctica.
@@ -266,8 +266,7 @@ equipo Alpha o Bravo. El alta se guarda por partida. En Jugadores del HQ el staf
 aparece como «STAFF», con borde y fondo azules y selección roja. Cuenta como un
 jugador y suma los puntos y la cantidad de su rol. Las flechas permiten cambiarlo
 de bando. El reparto automático calcula el equilibrio solo con las inscripciones
-y mantiene al staff en el bando asignado. Cada miembro del staff figura con MMR 1
-en la cabecera, igual que cuenta en los totales de jugadores y puntos.
+y mantiene al staff en el bando asignado. Cada miembro del staff aporta un MMR de 1.
 
 El reparto automático conserva juntas las inscripciones del mismo equipo. Para
 comparar nombres, convierte a minúsculas y quita puntos, comas, asteriscos y espacios.
@@ -287,7 +286,7 @@ El MMR individual parte de 1. Una estrella suma 0,25 y cuatro o más partidas
 jugadas suman otros 0,25, con un máximo de 1,5. El cálculo usa el historial de
 días anteriores en Madrid, sin ausencias ni la propia partida, aunque no se haya
 abierto Ajustes. Una ficha borrada aporta solo el valor base. Los ausentes no
-aportan MMR. Cada cabecera muestra jugadores presentes, P.ROL, MMR y Puntos.
+aportan MMR. Cada cabecera muestra solo el nombre del equipo y sus puntos finales.
 El total se calcula como `Puntos = P.ROL + MMR − jugadores presentes` para sumar
 solo las bonificaciones de experiencia y habilidad a los puntos por rol.
 El generador usa varias distribuciones deterministas y mejoras mediante movimientos

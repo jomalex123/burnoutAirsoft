@@ -889,12 +889,12 @@
             list.replaceChildren();
             group.players.forEach(function (player) {
                 var row = node('li');
-                var label = player.absent ? 'Habilitar' : 'Deshabilitar';
+                var label = player.absent ? 'Habilitar' : 'Ausente';
                 var button = node('button', player.absent ? 'admin-back-link' : 'admin-login-submit', label);
                 button.type = 'button';
                 button.dataset.hqAttendancePlayer = player.id;
                 button.dataset.hqAttendanceAbsent = player.absent ? '0' : '1';
-                button.setAttribute('aria-label', label + ' a ' + player.name);
+                button.setAttribute('aria-label', player.absent ? 'Habilitar a ' + player.name : 'Marcar como ausente a ' + player.name);
                 row.append(node('span', '', player.name + ' · ' + player.role), button);
                 list.append(row);
             });
@@ -990,8 +990,7 @@
                     if (!absentList.children.length) absentList.append(node('p', 'hq-empty', operation ? 'Sin jugadores ausentes.' : 'Selecciona una partida.'));
                     var totalPoints = points + (mmr - count);
                     root.querySelector('[data-hq-players-total="' + team + '"]').textContent =
-                        count + ' jugadores · P.ROL ' + points + ' · MMR ' + mmr.toLocaleString('es-ES') +
-                        ' · Puntos ' + totalPoints.toLocaleString('es-ES');
+                        'Puntos ' + totalPoints.toLocaleString('es-ES');
                     root.querySelector('[data-hq-players-roles="' + team + '"]').textContent = ['Fusilero', 'Tirador Selecto', 'Francotirador', 'Apoyo', 'Escudo', 'Sin especificar'].filter(function (role) { return role !== 'Sin especificar' || roles[role] > 0; }).map(function (role) { return role + ': ' + (roles[role] || 0); }).join(' · ');
                 });
                 if (focusedGroup) root.querySelector('[data-hq-player-group="' + focusedGroup + '"]')?.focus();
